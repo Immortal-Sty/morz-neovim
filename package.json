@@ -1,0 +1,14 @@
+{
+  "name": "morz-neovim",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Morz plugin that drives a real Neovim through ctx.tools in source mode",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "node tests/check.js && node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
