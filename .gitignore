@@ -1,0 +1,48 @@
+# Local scratch workspace (never published; see AGENTS.md)
+temp/
+
+# Dependencies and build output (the plugin has no build step)
+node_modules/
+dist/
+build/
+
+# Local-only mirrors of official docs (link them instead of committing)
+docs/morz/
+
+# Packaged releases and archives
+*.zip
+*.7z
+*.tar.gz
+*.tgz
+*.vsix
+release/
+
+# Logs, coverage, and local test output
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local notes and editor backups
+*.local.md
+*.local.json
+*.bak
+*.orig
+*.tmp
+
+# Editor and OS noise
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini

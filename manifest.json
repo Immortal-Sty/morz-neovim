@@ -1,0 +1,28 @@
+{
+  "id": "morz-neovim",
+  "name": "Morz Neovim",
+  "nameI18n": {
+    "zh": "Morz Neovim"
+  },
+  "version": "0.1.0",
+  "description": "Use a real Neovim for source-mode editing in Morz",
+  "descriptionI18n": {
+    "zh": "在 Morz 源码模式中使用真实 Neovim 编辑"
+  },
+  "category": "editing",
+  "author": "morz-neovim contributors",
+  "sdk": 1,
+  "main": "main.js",
+  "minAppVersion": "0.3.15",
+  "permissions": [
+    "tools",
+    "workspace",
+    "editor:insert",
+    "editor:direct",
+    "views",
+    "settings"
+  ],
+  "tools": [
+    "neovim"
+  ]
+}
