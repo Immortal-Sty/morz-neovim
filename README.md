@@ -3,7 +3,7 @@
 Use a **real Neovim** for source-mode editing in [Morz](https://morz.app/), similar to the
 VSCode Neovim extension. Live preview and reading mode are deliberately untouched.
 
-> **Status: `ctx.tools` runtime available in Morz 0.3.15+, not yet listed in the market.**
+> **Status: `ctx.tools` runtime available in Morz 0.3.16+, not yet listed in the market.**
 > This plugin is built against Morz's [`ctx.tools`](https://morz.app/docs/plugin-sdk) runtime.
 > On a host without it, the plugin shows a bilingual notice and only applies the source-mode
 > code-font CSS. `minAppVersion` stays provisional until the market listing is approved.
@@ -23,7 +23,7 @@ VSCode Neovim extension. Live preview and reading mode are deliberately untouche
 ## Requirements
 
 - Morz desktop with the [`ctx.tools`](https://morz.app/docs/plugin-sdk) runtime
-  (Morz 0.3.15+).
+  (Morz 0.3.16+).
 - Neovim 0.10+ (system install or host-downloaded).
 - No plugin build step and no runtime dependencies.
 
