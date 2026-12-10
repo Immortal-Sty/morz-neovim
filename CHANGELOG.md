@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-10
+
 ### Changed
 
 - **manifest**: require Morz `0.3.16`, the first host version that ships the published
@@ -214,5 +216,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clear the initial buffer setup from Neovim's undo history so `u` only undoes edits.
 - Treat cursor/mode RPC timeouts as recoverable instead of terminating the session.
 
-[Unreleased]: https://github.com/Immortal-Sty/morz-neovim/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Immortal-Sty/morz-neovim/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Immortal-Sty/morz-neovim/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Immortal-Sty/morz-neovim/releases/tag/v0.1.0
