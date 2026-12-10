@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **manifest**: require Morz `0.3.16`, the first host version that ships the published
+  `ctx.tools` runtime.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added
