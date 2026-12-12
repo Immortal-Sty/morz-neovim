@@ -113,13 +113,10 @@ end
 | Keys sent to Neovim (whitelist) | empty | One Neovim-notation key per line; optional `n:`/`i:`/`v:`/`V:`/`s:`/`o:`/`R:` prefixes. Overrides Morz shortcuts and, in insert mode, is always sent to Neovim |
 | Keys kept in Morz (blacklist) | empty | Same format; these keys never reach Neovim. Insert mode lets Morz handle them; other modes consume them |
 | Let Neovim handle insert-mode keys | on | Every insert-mode key that is not a host shortcut or blacklisted key is sent to Neovim |
-| Sync queue timeout (ms) | 8000 | How long a queued Neovim write may block before input pauses and an error is shown |
+| Sync queue timeout (ms) | 10000 | How long a queued Neovim write may block before input pauses and an error is shown. Set `0` to disable the timeout |
 | Extra Neovim arguments | empty | Whitespace-split, quotes supported. Add `--clean` to skip `init.lua`/plugins |
 | Use code font for source mode | on | Scoped `--monospace` override |
 | Follow Neovim `guicursor` | on | Use the shape from `mode_info_set`; per-mode settings are the fallback |
-| Show flash.nvim labels | on | Render `flash` namespace labels/match highlights as editor overlays |
-| Show the Morz palette for Neovim cmdline | on | `:` still goes to Neovim; when Neovim enters `:` cmdline, show the palette and mirror its debounced text |
-| Complete `:` commands | on | Use Neovim `getcompletion()` for command palette candidates |
 | Show Neovim messages as notices | on | Forward `msg_show` to Morz notices |
 | Show status bar item | on | Mode/status indicator |
 | Cursor: normal mode | block | see cursor styles below |
@@ -174,12 +171,13 @@ n:<C-s>
 - If a key appears in both lists for overlapping modes, that key is disabled and a notice is
   shown. The same rule applies when a user entry conflicts with a built-in default.
 - The diagnostics panel can record a key; it writes the same Neovim notation into the whitelist.
+- Existing JSON lists are read once and rewritten as Neovim notation when settings are loaded.
+  An empty JSON list (`[]`) becomes an empty textarea.
 
-Blacklisted keys behave differently by mode: in insert mode, printable characters are handed
-to Morz/CodeMirror; control and special keys that the host does not own are swallowed so a
-browser/WebView default (for example Ctrl+W) cannot run. In normal, visual, replace and
-command-line mode they are swallowed when the host does not own them, so they cannot insert
-text into the document.
+Blacklisted keys behave differently by mode: in insert mode they are handed to
+Morz/CodeMirror (and, if Morz does not consume them, the WebView default); in normal, visual,
+replace and command-line mode they are swallowed when the host does not own them, so they
+cannot insert text into the document.
 
 `ctx.ui.matchesShortcut(event)` decides whether a key belongs to Morz. Whitelisted keys are
 checked first, so a whitelisted key overrides a Morz shortcut. Deleted Morz shortcuts become

@@ -49,6 +49,8 @@ const {
   isWhitelistedShortcut,
   isBlacklistedShortcut,
   isConflictingShortcut,
+  normalizeShortcutText,
+  normalizeSettingsValues,
   formatShortcut,
 } = plugin.__test;
 
@@ -225,6 +227,32 @@ test("Neovim notation parses modes, defaults and conflicts", () => {
   assert.equal(isWhitelistedShortcut(withDefaults, { key: "z", ctrlKey: true }, "n", "normal"), true);
   assert.equal(isWhitelistedShortcut(withDefaults, { key: "y", ctrlKey: true }, "i", "insert"), true);
   assert.equal(isBlacklistedShortcut(withDefaults, { key: "F4", altKey: true }, "i", "insert"), true);
+});
+
+test("shortcut settings migrate JSON to notation and force always-on options", () => {
+  assert.equal(normalizeShortcutText("[]"), "");
+  assert.equal(normalizeShortcutText('[{"key":"r","ctrlKey":true}]'), "<C-r>");
+  assert.equal(
+    normalizeShortcutText('[{"key":"F","ctrlKey":true,"shiftKey":true}]'),
+    "<C-S-f>",
+  );
+  assert.equal(normalizeShortcutText("<C-r>"), "<C-r>");
+  assert.equal(normalizeShortcutText("{bad"), "{bad");
+
+  const settings = {
+    sendToNeovimKeys: "[]",
+    keepInMorzKeys: "",
+    flashLabels: false,
+    cmdlinePalette: false,
+    cmdlineCompletion: false,
+  };
+  const patch = normalizeSettingsValues(settings);
+  assert.equal(settings.sendToNeovimKeys, "");
+  assert.equal(settings.flashLabels, true);
+  assert.equal(settings.cmdlinePalette, true);
+  assert.equal(settings.cmdlineCompletion, true);
+  assert.equal(patch.sendToNeovimKeys, "");
+  assert.equal(patch.flashLabels, true);
 });
 
 test("KeyboardEvent to Neovim key notation", () => {

@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **sync**: when Morz and Neovim both changed, Neovim wins; when only Morz changed it is
   pushed, and when only Neovim changed it is pulled into source mode.
 - **lifecycle**: leaving source mode sends `<Esc>` so Neovim returns to normal mode.
+- **settings**: the sync queue timeout now defaults to 10000 ms; setting it to `0` disables
+  the timeout.
+- **settings**: start with an empty whitelist textarea and migrate legacy JSON lists to
+  Neovim notation (an empty `[]` becomes empty text).
+- **settings**: flash labels, the Morz cmdline palette and `:` completion are always on and
+  are no longer exposed as settings.
+- **input**: blacklisted insert-mode control keys fall through to Morz and then the WebView
+  default again; only non-insert blacklisted keys are swallowed when the host does not own
+  them.
 
 ## [0.1.2] - 2026-12-12
 

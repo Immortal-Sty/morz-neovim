@@ -19,7 +19,7 @@ const DEFAULTS = {
   sendToNeovimKeys: "",
   keepInMorzKeys: "",
   neovimOwnsInsertKeys: true,
-  rpcQueueTimeout: 8000,
+  rpcQueueTimeout: 10000,
   extraArgs: "",
   forceCodeFont: true,
   showStatus: true,
@@ -35,6 +35,8 @@ const DEFAULTS = {
   cursorReplace: "underline",
   cursorCmdline: "bar",
 };
+
+const FORCED_SETTINGS = ["flashLabels", "cmdlinePalette", "cmdlineCompletion"];
 
 const CURSOR_SETTINGS = {
   normal: "cursorNormal",
@@ -1208,6 +1210,49 @@ function buildShortcutConfig(state) {
   state.neovimShortcuts = white.entries.filter((entry) => entry.source !== "default");
   state.shortcutConfigError = errors.join("\n");
   return state.shortcutConfig;
+}
+
+function normalizeShortcutText(value) {
+  if (Array.isArray(value)) {
+    const parsed = parseShortcutConfig(value);
+    return parsed.list
+      .map((entry) => {
+        const descriptor = descriptorFromEntry(entry);
+        return descriptor ? descriptorNotation(descriptor) : "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (typeof value !== "string") return value;
+  const text = value.trim();
+  if (!text || !text.startsWith("[")) return value;
+  const parsed = parseShortcutConfig(text);
+  if (parsed.error) return value;
+  return parsed.list
+    .map((entry) => {
+      const descriptor = descriptorFromEntry(entry);
+      return descriptor ? descriptorNotation(descriptor) : "";
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+function normalizeSettingsValues(settings) {
+  const patch = {};
+  for (const key of FORCED_SETTINGS) {
+    if (settings[key] !== true) {
+      settings[key] = true;
+      patch[key] = true;
+    }
+  }
+  for (const key of ["sendToNeovimKeys", "keepInMorzKeys"]) {
+    const next = normalizeShortcutText(settings[key]);
+    if (next !== settings[key]) {
+      settings[key] = next;
+      patch[key] = next;
+    }
+  }
+  return patch;
 }
 
 function shortcutEntriesForEvent(map, event) {
@@ -2975,15 +3020,10 @@ class NeovimClient {
     if (this.hostOwnsShortcut(event)) return false;
 
     if (isBlacklistedShortcut(activeState, event, this.rawMode, this.mode)) {
-      // Printable characters stay in Morz/CodeMirror. Control and special keys
-      // are swallowed when the host does not own them, so browser defaults
-      // such as Ctrl+W closing a tab cannot run.
-      const printable =
-        [...String(event.key || "")].length === 1 &&
-        !event.ctrlKey &&
-        !event.altKey &&
-        !event.metaKey;
-      return !(this.mode === "insert" && printable);
+      // Insert mode lets Morz/CodeMirror/WebView handle the key; elsewhere a
+      // blacklisted key must be swallowed to keep normal/visual input from
+      // entering the document.
+      return this.mode !== "insert";
     }
 
     if (!this.useCmdlinePalette() && this.cmdlineArmed) {
@@ -4349,7 +4389,8 @@ return true
   }
 
   withTimeout(promise, label) {
-    const ms = Math.max(1000, Number(this.settings.rpcQueueTimeout) || 8000);
+    const ms = Number(this.settings.rpcQueueTimeout);
+    if (!(ms > 0)) return Promise.resolve(promise);
     return new Promise((resolve, reject) => {
       let done = false;
       const timer = this.ctx.timers.setTimeout(() => {
@@ -6208,6 +6249,14 @@ async function activate(ctx) {
       { kind: "error", timeout: 12000 },
     );
   }
+  const migration = normalizeSettingsValues(settings);
+  if (Object.keys(migration).length) {
+    try {
+      await ctx.settings.set(migration);
+    } catch {
+      // Keep the normalized values in memory; the form will be fixed on the next save.
+    }
+  }
 
   const state = {
     ctx,
@@ -6332,13 +6381,13 @@ async function activate(ctx) {
       key: "rpcQueueTimeout",
       label: tr(ctx, "settings.rpcQueueTimeout", "Sync queue timeout (ms)", "同步队列超时（毫秒）"),
       type: "number",
-      min: 1000,
+      min: 0,
       max: 60000,
       help: tr(
         ctx,
         "settings.rpcQueueTimeout.help",
-        "How long a queued Neovim write may block before input pauses and an error is shown. Increase it for very large documents or slow machines.",
-        "队列中的 Neovim 写入最多阻塞多久；超时后暂停输入并报错。大文档或慢机器可以调大。",
+        "How long a queued Neovim write may block before input pauses and an error is shown. Set 0 to disable the timeout. Increase it for very large documents or slow machines.",
+        "队列中的 Neovim 写入最多阻塞多久；超时后暂停输入并报错。设为 0 可禁用超时。大文档或慢机器可以调大。",
       ),
     },
     {
@@ -6368,44 +6417,6 @@ async function activate(ctx) {
         "settings.followGuicursor.help",
         "Use the cursor shape from Neovim's mode_info_set. The per-mode settings below are the fallback.",
         "使用 Neovim mode_info_set 提供的光标形状；下面的各模式设置作为回退。",
-      ),
-    },
-    {
-      key: "flashLabels",
-      label: tr(ctx, "settings.flashLabels", "Show flash.nvim labels", "显示 flash.nvim 标签"),
-      type: "boolean",
-      help: tr(
-        ctx,
-        "settings.flashLabels.help",
-        "Render flash/hop labels from the Neovim flash namespace as editor overlays.",
-        "把 Neovim flash 命名空间的 flash/hop 标签渲染为编辑器覆盖层。",
-      ),
-    },
-    {
-      key: "cmdlinePalette",
-      label: tr(
-        ctx,
-        "settings.cmdlinePalette",
-        "Show the Morz palette for Neovim cmdline",
-        "Neovim 命令行显示 Morz 面板",
-      ),
-      type: "boolean",
-      help: tr(
-        ctx,
-        "settings.cmdlinePalette.help",
-        ": is still sent to Neovim; when Neovim enters the : cmdline, show the Morz palette and mirror its debounced text back.",
-        ": 仍会发给 Neovim；Neovim 进入 : 命令行后显示 Morz 面板，并把面板的防抖文本同步回去。",
-      ),
-    },
-    {
-      key: "cmdlineCompletion",
-      label: tr(ctx, "settings.cmdlineCompletion", "Complete : commands", "补全 : 命令"),
-      type: "boolean",
-      help: tr(
-        ctx,
-        "settings.cmdlineCompletion.help",
-        "Use Neovim's getcompletion() for command palette candidates.",
-        "使用 Neovim 的 getcompletion() 生成命令面板候选。",
       ),
     },
     {
@@ -6467,6 +6478,7 @@ async function activate(ctx) {
     ctx.settings.onChange(async () => {
       try {
         state.settings = { ...DEFAULTS, ...(await ctx.settings.get()) };
+        normalizeSettingsValues(state.settings);
         applyShortcutConfig(state);
         notifyShortcutConfig(ctx, state);
         if (state.client) {
@@ -6759,6 +6771,8 @@ module.exports = {
     isWhitelistedShortcut,
     isBlacklistedShortcut,
     isConflictingShortcut,
+    normalizeShortcutText,
+    normalizeSettingsValues,
     parseShortcutConfig,
     formatShortcut,
   },
