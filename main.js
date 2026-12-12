@@ -2975,9 +2975,15 @@ class NeovimClient {
     if (this.hostOwnsShortcut(event)) return false;
 
     if (isBlacklistedShortcut(activeState, event, this.rawMode, this.mode)) {
-      // Insert mode lets Morz/CodeMirror handle the key; elsewhere a blacklisted
-      // key must be swallowed to keep normal/visual input from entering the doc.
-      return this.mode !== "insert";
+      // Printable characters stay in Morz/CodeMirror. Control and special keys
+      // are swallowed when the host does not own them, so browser defaults
+      // such as Ctrl+W closing a tab cannot run.
+      const printable =
+        [...String(event.key || "")].length === 1 &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.metaKey;
+      return !(this.mode === "insert" && printable);
     }
 
     if (!this.useCmdlinePalette() && this.cmdlineArmed) {

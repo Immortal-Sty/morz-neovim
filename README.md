@@ -175,9 +175,11 @@ n:<C-s>
   shown. The same rule applies when a user entry conflicts with a built-in default.
 - The diagnostics panel can record a key; it writes the same Neovim notation into the whitelist.
 
-Blacklisted keys behave differently by mode: in insert mode they are handed to Morz/CodeMirror;
-in normal, visual, replace and command-line mode they are swallowed when the host does not own
-them, so they cannot insert text into the document.
+Blacklisted keys behave differently by mode: in insert mode, printable characters are handed
+to Morz/CodeMirror; control and special keys that the host does not own are swallowed so a
+browser/WebView default (for example Ctrl+W) cannot run. In normal, visual, replace and
+command-line mode they are swallowed when the host does not own them, so they cannot insert
+text into the document.
 
 `ctx.ui.matchesShortcut(event)` decides whether a key belongs to Morz. Whitelisted keys are
 checked first, so a whitelisted key overrides a Morz shortcut. Deleted Morz shortcuts become

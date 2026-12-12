@@ -51,7 +51,8 @@ Project-specific rules. They supplement `AGENTS.md` and the official Morz SDK do
 - Normal/visual/cmdline keys go to `nvim_input`.
 - Insert mode: when `neovimOwnsInsertKeys` is on, forward keys with `nvim_input` and mirror
   buffer events; `Esc`, `Ctrl-[`, `Ctrl-c` go through the leave-insert queue. IME uses a
-  provisional range and sends the final text as input. Blacklisted insert keys stay local.
+  provisional range and sends the final text as input. Blacklisted printable keys stay local;
+  unowned blacklisted control/special keys are swallowed.
 - Synchronize buffer, cursor, selection, and mode both ways. Use origin/suppression flags to
   prevent echo loops.
 - Convert Neovim byte columns to UTF-16 offsets and back. Test CJK, emoji, combining marks,

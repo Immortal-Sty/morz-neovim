@@ -373,8 +373,9 @@ A single `ViewPlugin` is registered with `ctx.editor.registerExtension`:
      console, and show one notice per key;
   2. **whitelist** (`sendToNeovimKeys`) — consume and send with `nvim_input`;
   3. **host shortcut** — `ctx.ui.matchesShortcut(event)`; let Morz handle it;
-  4. **blacklist** (`keepInMorzKeys`) — insert mode lets CodeMirror/Morz handle it; normal,
-     visual, replace and command-line modes consume it when the host does not own it;
+  4. **blacklist** (`keepInMorzKeys`) — insert-mode printable characters are handled by
+     CodeMirror/Morz; control/special insert keys and all normal/visual/replace/command-line
+     keys are consumed when the host does not own them;
   5. **insert forwarding** — when `neovimOwnsInsertKeys` is on, every remaining insert-mode
      key is sent with `nvim_input`; `Esc` / `Ctrl-[` / `Ctrl-C` go through the leave-insert path;
   6. **normal/visual** — send with `nvim_input`; `:` still opens the command palette when
