@@ -38,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default again; only non-insert blacklisted keys are swallowed when the host does not own
   them.
 
+### Fixed
+
+- **settings**: persist the default 10000 ms sync-queue timeout so the settings form shows
+  `10000` instead of `0` on a fresh install.
+
 ## [0.1.2] - 2026-12-12
 
 ### Added

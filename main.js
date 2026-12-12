@@ -6240,8 +6240,10 @@ async function activate(ctx) {
   if (activeState) return;
 
   let settings = { ...DEFAULTS };
+  let rawSettings = {};
   try {
-    settings = { ...settings, ...(await ctx.settings.get()) };
+    rawSettings = (await ctx.settings.get()) || {};
+    settings = { ...settings, ...rawSettings };
   } catch (error) {
     ctx.ui.notice(
       tr(ctx, "notice.settingsLoad", "Failed to read settings; using defaults.", "读取设置失败，已使用默认值。") +
@@ -6250,6 +6252,20 @@ async function activate(ctx) {
     );
   }
   const migration = normalizeSettingsValues(settings);
+  const rawTimeout = rawSettings.rpcQueueTimeout;
+  if (rawTimeout == null || rawTimeout === "") {
+    settings.rpcQueueTimeout = DEFAULTS.rpcQueueTimeout;
+    migration.rpcQueueTimeout = DEFAULTS.rpcQueueTimeout;
+  } else {
+    const timeoutValue = Number(rawTimeout);
+    if (!Number.isFinite(timeoutValue) || timeoutValue < 0) {
+      settings.rpcQueueTimeout = DEFAULTS.rpcQueueTimeout;
+      migration.rpcQueueTimeout = DEFAULTS.rpcQueueTimeout;
+    } else {
+      settings.rpcQueueTimeout = timeoutValue;
+      if (timeoutValue !== rawTimeout) migration.rpcQueueTimeout = timeoutValue;
+    }
+  }
   if (Object.keys(migration).length) {
     try {
       await ctx.settings.set(migration);
