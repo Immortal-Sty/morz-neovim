@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **cursor**: map Neovim `guicursor` horizontal shapes to the underline styles so they are
+  drawn at the bottom of the cell instead of as a centered horizontal bar, which looked like
+  a strikethrough cursor in replace mode.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

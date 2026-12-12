@@ -525,15 +525,15 @@ test("guicursor mode_info maps to plugin cursor styles", () => {
   assert.equal(cursorStyleFromModeInfo({ cursor_shape: "vertical", cell_percentage: 80 }), "bar-thick");
   assert.equal(
     cursorStyleFromModeInfo({ cursor_shape: "horizontal", cell_percentage: 20 }),
-    "horizontal-thin",
+    "underline-thin",
   );
   assert.equal(
     cursorStyleFromModeInfo({ cursor_shape: "horizontal", cell_percentage: 50 }),
-    "horizontal",
+    "underline",
   );
   assert.equal(
     cursorStyleFromModeInfo({ cursor_shape: "horizontal", cell_percentage: 90 }),
-    "horizontal-thick",
+    "underline-thick",
   );
   assert.equal(cursorStyleFromModeInfo(null), null);
 });

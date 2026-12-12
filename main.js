@@ -203,9 +203,11 @@ function cursorStyleFromModeInfo(info) {  if (!info || typeof info !== "object")
     return "bar";
   }
   if (shape === "horizontal") {
-    if (!percent || percent <= 25) return "horizontal-thin";
-    if (percent >= 70) return "horizontal-thick";
-    return "horizontal";
+    // Neovim draws guicursor's horizontal shape at the bottom of the cell, so
+    // map it to the underline styles instead of the centered horizontal bars.
+    if (!percent || percent <= 25) return "underline-thin";
+    if (percent >= 70) return "underline-thick";
+    return "underline";
   }
   return null;
 }

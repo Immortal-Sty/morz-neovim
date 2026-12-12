@@ -137,7 +137,8 @@ Available cursor styles:
 
 Neovim `guicursor` shapes map to these: `block`; `ver25`/`ver50`/`ver80` ->
 `bar-thin`/`bar`/`bar-thick`; `hor20`/`hor50`/`hor90` ->
-`horizontal-thin`/`horizontal`/`horizontal-thick`.
+`underline-thin`/`underline`/`underline-thick`, because Neovim draws a horizontal
+cursor at the bottom of the cell.
 
 Morz 0.3.15+ renders a CodeMirror caret. In source-mode normal / visual / visual-line /
 replace the plugin hides that caret and draws its own overlay at Neovim's cursor offset;

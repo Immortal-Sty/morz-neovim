@@ -281,7 +281,8 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
   (`[mode, index]`).
 - `cursor_shape` / `cell_percentage` map to plugin styles:
   `block`; vertical 25/50/80 -> `bar-thin` / `bar` / `bar-thick`;
-  horizontal 20/50/90 -> `horizontal-thin` / `horizontal` / `horizontal-thick`.
+  horizontal 20/50/90 -> `underline-thin` / `underline` / `underline-thick`
+  (Neovim draws horizontal cursors at the bottom of the cell).
 - `followGuicursor` (default on) prefers that style; the six `cursor*` settings are the
   fallback when the host or Neovim does not provide `mode_info_set`.
 - Morz 0.3.15+ draws a CodeMirror `.cm-cursor` element. The plugin hides that
