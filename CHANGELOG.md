@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **market icon**: ship a 128×128 `icon.svg` at the repository root and reference it from
+  `manifest.json` (`"icon": "icon.svg"`), so the market card shows the plugin's own artwork.
+
 ## [0.1.1] - 2026-12-10
 
 ### Changed
