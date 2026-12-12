@@ -60,12 +60,60 @@ end
 `vim.g.morz_version` is the plugin version. The host must set `vim.g.morz` before sourcing the
 user config.
 
+### Neovim configuration for Morz
+
+Morz owns insert-mode completion. Add this block to `init.lua` before loading plugins:
+
+```lua
+if vim.g.morz then
+  -- Morz uses its own completion. Disable Neovim's insert-mode completion.
+  vim.o.completeopt = "noinsert,noselect"
+  vim.o.complete = ""
+  vim.o.completefunc = ""
+  vim.o.omnifunc = ""
+  vim.o.tagfunc = ""
+
+  -- <C-x> is the prefix for all insert completion submodes.
+  -- These mappings are global on purpose: plugin buffers are created later.
+  vim.keymap.set("i", "<C-x>", "<Nop>", { nowait = true })
+  vim.keymap.set("i", "<C-n>", "<Nop>", { nowait = true })
+  vim.keymap.set("i", "<C-p>", "<Nop>", { nowait = true })
+
+  -- The plugin whitelists <C-z> and <C-y> so Morz never receives them.
+  -- The plugin also maps them to <Nop> at startup; these lines are optional.
+  vim.keymap.set({ "n", "i", "v" }, "<C-z>", "<Nop>", { nowait = true })
+  vim.keymap.set({ "n", "i", "v" }, "<C-y>", "<Nop>", { nowait = true })
+
+  -- Skip completion/LSP-completion/snippet plugins in Morz.
+  -- If your config is flat, return here; with lazy.nvim use
+  -- cond = function() return not vim.g.morz end on those plugins.
+  return
+end
+```
+
+- This block only disables **insert-mode** completion. Command-line completion (`wildmenu`)
+  is not changed.
+- The `<C-x>` / `<C-n>` / `<C-p>` mappings must not use `{ buffer = true }` in `init.lua`:
+  at that point the plugin's scratch buffers do not exist yet, so a buffer-local mapping
+  would only affect the initial empty buffer.
+- Completion plugins such as nvim-cmp, coc.nvim or blink.cmp are not disabled by the option
+  lines alone. Skip loading them under `vim.g.morz` with the `return` above or with
+  `cond = function() return not vim.g.morz end`.
+- If you cannot skip plugins, add `--clean` to **Extra Neovim arguments**. That starts
+  Neovim without user plugins and is the only absolute guarantee.
+- The plugin already installs global `<Nop>` mappings for `<C-z>` / `<C-y>` after startup.
+  The two lines above are optional and document the same behavior; keep them if you want the
+  mappings present before the plugin connects.
+
 ## Settings
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | Enable Neovim integration | on | Turn the plugin off without uninstalling |
-| Keys sent to Neovim | `[]` | Structured `KeyboardEvent` records; overrides Morz shortcuts in source mode |
+| Keys sent to Neovim (whitelist) | empty | One Neovim-notation key per line; optional `n:`/`i:`/`v:`/`V:`/`s:`/`o:`/`R:` prefixes. Overrides Morz shortcuts and, in insert mode, is always sent to Neovim |
+| Keys kept in Morz (blacklist) | empty | Same format; these keys never reach Neovim. Insert mode lets Morz handle them; other modes consume them |
+| Let Neovim handle insert-mode keys | on | Every insert-mode key that is not a host shortcut or blacklisted key is sent to Neovim |
+| Sync queue timeout (ms) | 8000 | How long a queued Neovim write may block before input pauses and an error is shown |
 | Extra Neovim arguments | empty | Whitespace-split, quotes supported. Add `--clean` to skip `init.lua`/plugins |
 | Use code font for source mode | on | Scoped `--monospace` override |
 | Follow Neovim `guicursor` | on | Use the shape from `mode_info_set`; per-mode settings are the fallback |
@@ -101,21 +149,53 @@ CSS `caret-shape`: `block` (outline/half-block render the same), `bar` (all bar 
 and `underscore` (underlines and horizontal bars). The caret blinks while the selection is
 empty; selected text keeps a static cursor/selection without blinking.
 
-### Shortcut overrides
+### Shortcut lists
 
-Open diagnostics from the Neovim status bar item, click **Record shortcut**, and press the
-combination. The plugin stores the native `KeyboardEvent` fields (`code`, `key`, `ctrlKey`,
-`shiftKey`, `altKey`, `metaKey`); there is no key-string syntax to learn.
+The whitelist and blacklist use Neovim notation, one key per line:
 
-- Recorded keys override Morz shortcuts in source mode.
-- Keys not in the list keep Morz priority.
-- Plain characters in the list also intercept insert-mode typing.
-- Recording is ignored while an IME composition is active.
-- The plugin asks `ctx.ui.matchesShortcut(event)`, so deleting a Morz shortcut frees the
-  key for Neovim and rebinding a shortcut keeps the old default key reserved.
+```text
+<C-r>
+i:<C-n>
+i,v:<A-j>
+n:<C-s>
+```
+
+- No prefix means all modes.
+- Supported prefixes: `n:` normal, `i:` insert, `v:` visual/visual-line/select,
+  `V:` visual-line only, `s:` select only, `o:` operator-pending, `R:` replace.
+- Combine prefixes with commas, for example `i,v:<C-n>`.
+- Only one key combination per line. Multi-key sequences, `<Leader>`, `<Plug>`, `<SID>` and
+  `<expr>` are rejected.
+- Use `<lt>` for `<`, `<Space>` for space, `<Bar>` for `|`, `<Bslash>` for `\`.
+- Built-in whitelist defaults, always active and not editable here: `<C-z>`, `<C-y>`.
+  They are sent to Neovim so Morz undo/redo never receives them. The plugin also maps them to
+  `<Nop>` in Neovim (normal, insert, visual, command-line) so they cannot suspend or scroll.
+- Built-in blacklist default, always active and not editable here: `<A-f4>`.
+- If a key appears in both lists for overlapping modes, that key is disabled and a notice is
+  shown. The same rule applies when a user entry conflicts with a built-in default.
+- The diagnostics panel can record a key; it writes the same Neovim notation into the whitelist.
+
+Blacklisted keys behave differently by mode: in insert mode they are handed to Morz/CodeMirror;
+in normal, visual, replace and command-line mode they are swallowed when the host does not own
+them, so they cannot insert text into the document.
+
+`ctx.ui.matchesShortcut(event)` decides whether a key belongs to Morz. Whitelisted keys are
+checked first, so a whitelisted key overrides a Morz shortcut. Deleted Morz shortcuts become
+free; rebound defaults stay reserved.
+
+When **Let Neovim handle insert-mode keys** is on, ordinary insert-mode typing is sent to
+Neovim with `nvim_input`. IME composition stays in CodeMirror; after composition ends the
+temporary text is removed and the final text is sent to Neovim as input. Neovim is the source
+of truth for document text when both sides changed.
 
 Neovim starts automatically when source mode is activated and stays warm when you leave source
 mode. These two behaviors are fixed; they are not configuration items.
+
+Leaving source mode sends `<Esc>` to Neovim so it returns to normal mode. When entering source
+mode, the plugin compares the current document with the last synced text: if only Morz changed,
+Morz is pushed to Neovim; if Neovim changed, Neovim is pulled into Morz; if both changed,
+Neovim wins and a notice is shown. Keys pressed during this sync are queued and sent only after
+the text, cursor and scroll position have been synchronized.
 
 Executable path, environment, download source, and checksum are controlled by the host tool
 directory. The plugin cannot override them.

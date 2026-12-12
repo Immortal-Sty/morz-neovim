@@ -169,12 +169,15 @@ morz-neovim/
   suppression.
 - Convert Neovim byte columns to UTF-16 CodeMirror offsets in both directions, including CJK,
   emoji, combining marks, and CRLF.
-- Insert-mode typing stays in CodeMirror; send batched changes to Neovim. Normal/visual/cmdline
-  keys go to `nvim_input`.
-- Shortcut overrides use structured `KeyboardEvent` records (`code`, `key`, modifier
-  booleans); never parse a custom key-string syntax. Configured keys must be intercepted
-  before Morz/CM6 keymap handling when the platform allows it.
-- Undo strategy must be explicit. Do not silently mix two unrelated histories.
+- When `neovimOwnsInsertKeys` is on (default), insert-mode keys go to `nvim_input` and
+  CodeMirror mirrors Neovim. IME composition is kept local until `compositionend`, then sent
+  as input. When the setting is off, CodeMirror handles typing and sends batched changes.
+  Normal/visual/cmdline keys go to `nvim_input`.
+- Shortcut lists use Neovim notation with optional mode prefixes (`n:`, `i:`, `v:`, …).
+  Normalize entries to modifier + key descriptors; do not add a second key-string syntax.
+  Configured keys must be intercepted before Morz/CM6 keymap handling when the platform allows.
+- Undo strategy must be explicit. When Neovim owns insert keys, Neovim is the undo source and
+  the CodeMirror history is a mirror. Do not silently mix two unrelated histories.
 - `deactivate` must dispose RPC and kill/end the process.
 
 ### Source-mode isolation

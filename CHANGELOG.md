@@ -7,11 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **input**: let Neovim own insert-mode input by default (`neovimOwnsInsertKeys`), with
+  blacklist/whitelist lists written in Neovim notation, optional mode prefixes, immutable
+  defaults (`<C-z>`, `<C-y>`, `<A-f4>`), conflict detection and bilingual notices.
+- **sync**: queue text patches, keys, cursor writes and buffer switches in one write queue
+  with a configurable timeout; track `changedtick` for local echoes and gate input until
+  source-mode activation has synchronized text, cursor and scroll position.
+- **IME**: provisional-range composition; the final composed text is removed locally and
+  sent to Neovim as input.
+- **docs**: document the required `vim.g.morz` `init.lua` block for disabling insert-mode
+  completion, including plugin-loading and `<Nop>` recommendations.
+
 ### Changed
 
 - **input**: ask `ctx.ui.matchesShortcut()` for every key and drop the built-in host
   shortcut list, so host bindings, user rebinds and other plugin hotkeys are honoured
   without a maintained copy.
+- **sync**: when Morz and Neovim both changed, Neovim wins; when only Morz changed it is
+  pushed, and when only Neovim changed it is pulled into source mode.
+- **lifecycle**: leaving source mode sends `<Esc>` so Neovim returns to normal mode.
 
 ## [0.1.2] - 2026-12-12
 

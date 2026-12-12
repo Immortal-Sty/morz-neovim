@@ -39,8 +39,16 @@ const {
   shortcutEntryFromEvent,
   shortcutSignature,
   eventSignature,
-  isConfiguredShortcut,
   parseShortcutConfig,
+  parseKeyList,
+  buildShortcutConfig,
+  descriptorFromEvent,
+  descriptorNotation,
+  descriptorId,
+  modeMatches,
+  isWhitelistedShortcut,
+  isBlacklistedShortcut,
+  isConflictingShortcut,
   formatShortcut,
 } = plugin.__test;
 
@@ -153,13 +161,70 @@ test("structured shortcut config matches KeyboardEvent fields without string par
     true,
   );
   assert.equal(set.has(eventSignature({ code: "KeyR", key: "r", ctrlKey: false })), false);
-  const state = { neovimShortcutSet: set };
-  assert.equal(isConfiguredShortcut(state, { code: "KeyR", key: "r", ctrlKey: true }), true);
-  assert.equal(isConfiguredShortcut(state, { code: "KeyE", key: "e", ctrlKey: true }), false);
   assert.equal(formatShortcut(entries[1]), "Ctrl+Shift+F");
   assert.equal(formatShortcut(entries[2]), "F1");
   assert.equal(parseShortcutConfig("{bad json").error, "Invalid JSON");
   assert.deepEqual(parseShortcutConfig("").list, []);
+});
+
+test("Neovim notation parses modes, defaults and conflicts", () => {
+  const r = descriptorFromEvent({ key: "r", ctrlKey: true });
+  assert.equal(descriptorNotation(r), "<C-r>");
+  assert.equal(descriptorId(r), descriptorId({ ctrl: true, shift: false, alt: false, meta: false, key: "r" }));
+  assert.equal(modeMatches(["i"], "i", "insert"), true);
+  assert.equal(modeMatches(["i"], "n", "normal"), false);
+  assert.equal(modeMatches(["v"], "V", "visual-line"), true);
+  assert.equal(modeMatches(["o"], "no", "normal"), true);
+  assert.equal(modeMatches(["n"], "no", "normal"), false);
+
+  const parsed = parseKeyList("i:<C-r>\ni,v:<C-n>\n<A-j>\n", ["<C-z>"], "whitelist");
+  assert.equal(parsed.errors.length, 0);
+  assert.equal(parsed.entries.length, 4);
+  assert.deepEqual(parsed.entries[0].modes, ["i"]);
+  assert.equal(parsed.entries[0].notation, "<C-r>");
+  assert.deepEqual(parsed.entries[1].modes, ["i", "v"]);
+  assert.deepEqual(parsed.entries[2].modes, null);
+  assert.equal(parsed.entries[3].source, "default");
+
+  const invalid = parseKeyList("<C-a><C-b>\nq:<C-a>\n<Foo>", [], "whitelist");
+  assert.equal(invalid.errors.length, 3);
+  assert.equal(invalid.entries.length, 0);
+
+  const legacy = parseKeyList('[{"key":"r","ctrlKey":true}]', [], "whitelist");
+  assert.equal(legacy.errors.length, 0);
+  assert.equal(legacy.entries[0].notation, "<C-r>");
+
+  const state = {
+    settings: { sendToNeovimKeys: "<C-s>", keepInMorzKeys: "<C-s>" },
+  };
+  buildShortcutConfig(state);
+  assert.match(state.shortcutConfigError, /conflict: <C-s>/);
+  assert.equal(state.neovimShortcuts.length, 1);
+  assert.equal(isWhitelistedShortcut(state, { key: "s", ctrlKey: true }, "i", "insert"), true);
+  assert.equal(isBlacklistedShortcut(state, { key: "s", ctrlKey: true }, "i", "insert"), true);
+  assert.equal(isConflictingShortcut(state, { key: "s", ctrlKey: true }, "i", "insert"), true);
+
+  const disjoint = {
+    settings: { sendToNeovimKeys: "i:<C-s>", keepInMorzKeys: "n:<C-s>" },
+  };
+  buildShortcutConfig(disjoint);
+  assert.equal(disjoint.shortcutConfigError, "");
+  assert.equal(isConflictingShortcut(disjoint, { key: "s", ctrlKey: true }, "i", "insert"), false);
+  assert.equal(isConflictingShortcut(disjoint, { key: "s", ctrlKey: true }, "n", "normal"), false);
+
+  const partial = {
+    settings: { sendToNeovimKeys: "<C-s>", keepInMorzKeys: "i:<C-s>" },
+  };
+  buildShortcutConfig(partial);
+  assert.equal(isConflictingShortcut(partial, { key: "s", ctrlKey: true }, "i", "insert"), true);
+  assert.equal(isConflictingShortcut(partial, { key: "s", ctrlKey: true }, "n", "normal"), false);
+  assert.equal(isWhitelistedShortcut(partial, { key: "s", ctrlKey: true }, "n", "normal"), true);
+
+  const withDefaults = { settings: { sendToNeovimKeys: "", keepInMorzKeys: "" } };
+  buildShortcutConfig(withDefaults);
+  assert.equal(isWhitelistedShortcut(withDefaults, { key: "z", ctrlKey: true }, "n", "normal"), true);
+  assert.equal(isWhitelistedShortcut(withDefaults, { key: "y", ctrlKey: true }, "i", "insert"), true);
+  assert.equal(isBlacklistedShortcut(withDefaults, { key: "F4", altKey: true }, "i", "insert"), true);
 });
 
 test("KeyboardEvent to Neovim key notation", () => {
@@ -175,7 +240,14 @@ test("KeyboardEvent to Neovim key notation", () => {
   assert.equal(nvimKey({ key: "CapsLock" }), "");
   assert.equal(nvimKey({ key: "AltGraph" }), "");
   assert.equal(nvimKey({ key: "F2" }), "<F2>");
+  assert.equal(nvimKey({ key: "F13" }), "<F13>");
+  assert.equal(nvimKey({ key: "PrintScreen" }), "");
   assert.equal(nvimKey({ key: "ContextMenu" }), "<Menu>");
+  assert.equal(nvimKey({ key: "R", ctrlKey: true, shiftKey: true }), "<C-S-r>");
+  assert.equal(nvimKey({ key: "s", metaKey: true }), "<D-s>");
+  assert.equal(nvimKey({ key: "F4", altKey: true }), "<A-F4>");
+  assert.equal(nvimKey({ key: "Tab", ctrlKey: true, shiftKey: true }), "<C-S-Tab>");
+  assert.equal(nvimKey({ key: " ", shiftKey: true }), "<S-Space>");
   assert.equal(mapNvimMode("i"), "insert");
   assert.equal(mapNvimMode("V"), "visual-line");
   assert.equal(mapNvimMode("n"), "normal");
