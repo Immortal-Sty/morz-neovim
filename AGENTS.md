@@ -19,18 +19,22 @@ contributors.
 Every agent working in this repository MUST read the following before changing code,
 documentation, or Git state:
 
-1. `docs/README.md` — the documentation index; the only entry point for repository docs.
-2. `docs/ARCHITECTURE.md` — how this plugin implements the tool runtime.
-3. [Morz AI quick reference](https://morz.app/docs/llm) — boundaries and output contract.
+1. **[Morz AI quick reference](https://morz.app/docs/llm) — read this first.**
+   It is the authoritative contract for plugin boundaries, `ctx` usage, bilingual output,
+   and the AI/agent workflow. If this file and any other doc disagree, this one wins.
+2. `docs/README.md` — the documentation index; the only entry point for repository docs.
+3. `docs/ARCHITECTURE.md` — how this plugin implements the tool runtime.
 4. [Plugin development](https://morz.app/docs/plugin-development) — official guide.
 5. [Plugin SDK](https://morz.app/docs/plugin-sdk) — official API reference, including
    `ctx.tools`.
 6. [Theme development](https://morz.app/docs/theme-development) — theme variables,
    including `--monospace`.
-7. [Publishing](https://morz.app/docs/publishing) — market listing and release flow.
-8. `docs/rules-for-agent/GIT-WORKFLOW.md` — mandatory branch, merge, and commit rules.
-9. `docs/rules-for-agent/CHANGELOG-VERSIONING.md` — mandatory version/changelog rules.
-10. `docs/rules-for-agent/MORZ-PLUGIN-RULES.md` — project-specific implementation rules.
+7. [FAQ](https://morz.app/docs/faq) — desktop launch flags (`--background`, `--minimized`,
+   `--safe-mode`, `-g`).
+8. [Publishing](https://morz.app/docs/publishing) — market listing and release flow.
+9. `docs/rules-for-agent/GIT-WORKFLOW.md` — mandatory branch, merge, and commit rules.
+10. `docs/rules-for-agent/CHANGELOG-VERSIONING.md` — mandatory version/changelog rules.
+11. `docs/rules-for-agent/MORZ-PLUGIN-RULES.md` — project-specific implementation rules.
 
 Official Morz docs win for API behaviour. Repository rules win for process. Record a
 conflict instead of silently choosing one.
@@ -233,16 +237,23 @@ event instead of asserting immediately after an adjacent event.
 
 ## Local debugging
 
-Start Morz as a background process with WebView2 remote debugging enabled:
+Start Morz in the background with WebView2 remote debugging enabled:
 
 ```powershell
 Start-Process -FilePath "$env:LOCALAPPDATA\Morz\morz.exe" `
+  -ArgumentList "--background" `
   -Environment @{ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222' }
 ```
 
+- `--background` is Morz's official silent-start flag: the main window is not shown and
+  the app stays in the tray. Without it Morz shows and foregrounds its window.
+- `-WindowStyle Hidden` alone does not work; Morz shows its own window regardless.
+- `--minimized` starts minimized to the taskbar without stealing focus, when a visible
+  taskbar entry is wanted.
+- `-g "<workspace>" "<file>:<line>:<col>"` opens a document at a position.
 - Do not manually open or foreground the Morz window; drive the running page through CDP.
 - Avoid `Page.bringToFront` / focus emulation unless the task specifically needs visual
-  inspection.
+  inspection. Focusing DOM nodes via `el.focus()` is fine and does not un-hide the window.
 - Probe scripts belong in `temp/` and must never be required by `main.js`, tests, or docs.
 
 ## Definition of done
