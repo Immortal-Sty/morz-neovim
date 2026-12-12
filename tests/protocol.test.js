@@ -31,17 +31,28 @@ const {
   flashItemsFromExtmarks,
   minimalContiguousChange,
   visualSelectionOffsets,
+  visualCaretDisplayOffset,
+  marginCaretBox,
   diffLines,
   lineEventChange,
   nvimKey,
-  isHostShortcut,
   mayChangeMode,
   mapNvimMode,
   shortcutEntryFromEvent,
   shortcutSignature,
   eventSignature,
-  isConfiguredShortcut,
   parseShortcutConfig,
+  parseKeyList,
+  buildShortcutConfig,
+  descriptorFromEvent,
+  descriptorNotation,
+  descriptorId,
+  modeMatches,
+  isWhitelistedShortcut,
+  isBlacklistedShortcut,
+  isConflictingShortcut,
+  normalizeShortcutText,
+  normalizeSettingsValues,
   formatShortcut,
 } = plugin.__test;
 
@@ -154,13 +165,96 @@ test("structured shortcut config matches KeyboardEvent fields without string par
     true,
   );
   assert.equal(set.has(eventSignature({ code: "KeyR", key: "r", ctrlKey: false })), false);
-  const state = { neovimShortcutSet: set };
-  assert.equal(isConfiguredShortcut(state, { code: "KeyR", key: "r", ctrlKey: true }), true);
-  assert.equal(isConfiguredShortcut(state, { code: "KeyE", key: "e", ctrlKey: true }), false);
   assert.equal(formatShortcut(entries[1]), "Ctrl+Shift+F");
   assert.equal(formatShortcut(entries[2]), "F1");
   assert.equal(parseShortcutConfig("{bad json").error, "Invalid JSON");
   assert.deepEqual(parseShortcutConfig("").list, []);
+});
+
+test("Neovim notation parses modes, defaults and conflicts", () => {
+  const r = descriptorFromEvent({ key: "r", ctrlKey: true });
+  assert.equal(descriptorNotation(r), "<C-r>");
+  assert.equal(descriptorId(r), descriptorId({ ctrl: true, shift: false, alt: false, meta: false, key: "r" }));
+  assert.equal(modeMatches(["i"], "i", "insert"), true);
+  assert.equal(modeMatches(["i"], "n", "normal"), false);
+  assert.equal(modeMatches(["v"], "V", "visual-line"), true);
+  assert.equal(modeMatches(["o"], "no", "normal"), true);
+  assert.equal(modeMatches(["n"], "no", "normal"), false);
+
+  const parsed = parseKeyList("i:<C-r>\ni,v:<C-n>\n<A-j>\n", ["<C-z>"], "whitelist");
+  assert.equal(parsed.errors.length, 0);
+  assert.equal(parsed.entries.length, 4);
+  assert.deepEqual(parsed.entries[0].modes, ["i"]);
+  assert.equal(parsed.entries[0].notation, "<C-r>");
+  assert.deepEqual(parsed.entries[1].modes, ["i", "v"]);
+  assert.deepEqual(parsed.entries[2].modes, null);
+  assert.equal(parsed.entries[3].source, "default");
+
+  const invalid = parseKeyList("<C-a><C-b>\nq:<C-a>\n<Foo>", [], "whitelist");
+  assert.equal(invalid.errors.length, 3);
+  assert.equal(invalid.entries.length, 0);
+
+  const legacy = parseKeyList('[{"key":"r","ctrlKey":true}]', [], "whitelist");
+  assert.equal(legacy.errors.length, 0);
+  assert.equal(legacy.entries[0].notation, "<C-r>");
+
+  const state = {
+    settings: { sendToNeovimKeys: "<C-s>", keepInMorzKeys: "<C-s>" },
+  };
+  buildShortcutConfig(state);
+  assert.match(state.shortcutConfigError, /conflict: <C-s>/);
+  assert.equal(state.neovimShortcuts.length, 1);
+  assert.equal(isWhitelistedShortcut(state, { key: "s", ctrlKey: true }, "i", "insert"), true);
+  assert.equal(isBlacklistedShortcut(state, { key: "s", ctrlKey: true }, "i", "insert"), true);
+  assert.equal(isConflictingShortcut(state, { key: "s", ctrlKey: true }, "i", "insert"), true);
+
+  const disjoint = {
+    settings: { sendToNeovimKeys: "i:<C-s>", keepInMorzKeys: "n:<C-s>" },
+  };
+  buildShortcutConfig(disjoint);
+  assert.equal(disjoint.shortcutConfigError, "");
+  assert.equal(isConflictingShortcut(disjoint, { key: "s", ctrlKey: true }, "i", "insert"), false);
+  assert.equal(isConflictingShortcut(disjoint, { key: "s", ctrlKey: true }, "n", "normal"), false);
+
+  const partial = {
+    settings: { sendToNeovimKeys: "<C-s>", keepInMorzKeys: "i:<C-s>" },
+  };
+  buildShortcutConfig(partial);
+  assert.equal(isConflictingShortcut(partial, { key: "s", ctrlKey: true }, "i", "insert"), true);
+  assert.equal(isConflictingShortcut(partial, { key: "s", ctrlKey: true }, "n", "normal"), false);
+  assert.equal(isWhitelistedShortcut(partial, { key: "s", ctrlKey: true }, "n", "normal"), true);
+
+  const withDefaults = { settings: { sendToNeovimKeys: "", keepInMorzKeys: "" } };
+  buildShortcutConfig(withDefaults);
+  assert.equal(isWhitelistedShortcut(withDefaults, { key: "z", ctrlKey: true }, "n", "normal"), true);
+  assert.equal(isWhitelistedShortcut(withDefaults, { key: "y", ctrlKey: true }, "i", "insert"), true);
+  assert.equal(isBlacklistedShortcut(withDefaults, { key: "F4", altKey: true }, "i", "insert"), true);
+});
+
+test("shortcut settings migrate JSON to notation and force always-on options", () => {
+  assert.equal(normalizeShortcutText("[]"), "");
+  assert.equal(normalizeShortcutText('[{"key":"r","ctrlKey":true}]'), "<C-r>");
+  assert.equal(
+    normalizeShortcutText('[{"key":"F","ctrlKey":true,"shiftKey":true}]'),
+    "<C-S-f>",
+  );
+  assert.equal(normalizeShortcutText("<C-r>"), "<C-r>");
+  assert.equal(normalizeShortcutText("{bad"), "{bad");
+
+  const settings = {
+    sendToNeovimKeys: "[]",
+    keepInMorzKeys: "",
+    flashLabels: false,
+    cmdlinePalette: false,
+    cmdlineCompletion: false,
+  };
+  const patch = normalizeSettingsValues(settings);
+  assert.equal(settings.sendToNeovimKeys, "");
+  assert.equal(settings.flashLabels, true);
+  assert.equal(settings.cmdlinePalette, true);
+  assert.equal(settings.cmdlineCompletion, true);
+  assert.equal(patch.sendToNeovimKeys, "");
+  assert.equal(patch.flashLabels, true);
 });
 
 test("KeyboardEvent to Neovim key notation", () => {
@@ -176,7 +270,14 @@ test("KeyboardEvent to Neovim key notation", () => {
   assert.equal(nvimKey({ key: "CapsLock" }), "");
   assert.equal(nvimKey({ key: "AltGraph" }), "");
   assert.equal(nvimKey({ key: "F2" }), "<F2>");
+  assert.equal(nvimKey({ key: "F13" }), "<F13>");
+  assert.equal(nvimKey({ key: "PrintScreen" }), "");
   assert.equal(nvimKey({ key: "ContextMenu" }), "<Menu>");
+  assert.equal(nvimKey({ key: "R", ctrlKey: true, shiftKey: true }), "<C-S-r>");
+  assert.equal(nvimKey({ key: "s", metaKey: true }), "<D-s>");
+  assert.equal(nvimKey({ key: "F4", altKey: true }), "<A-F4>");
+  assert.equal(nvimKey({ key: "Tab", ctrlKey: true, shiftKey: true }), "<C-S-Tab>");
+  assert.equal(nvimKey({ key: " ", shiftKey: true }), "<S-Space>");
   assert.equal(mapNvimMode("i"), "insert");
   assert.equal(mapNvimMode("V"), "visual-line");
   assert.equal(mapNvimMode("n"), "normal");
@@ -187,11 +288,6 @@ test("KeyboardEvent to Neovim key notation", () => {
   assert.equal(mapNvimMode("rm"), "normal");
   assert.equal(mayChangeMode("i"), true);
   assert.equal(mayChangeMode("h"), false);
-  assert.equal(isHostShortcut({ key: "e", ctrlKey: true }), true);
-  assert.equal(isHostShortcut({ key: "r", ctrlKey: true }), false);
-  assert.equal(isHostShortcut({ key: "s", ctrlKey: true }), true);
-  assert.equal(isHostShortcut({ key: "F4", code: "F4", altKey: true }), true);
-  assert.equal(isHostShortcut({ key: "F4", code: "F4" }), false);
 });
 
 test("line helpers compute text length without joining", () => {
@@ -375,6 +471,44 @@ test("visual selections map anchor and head", () => {
     anchor: 2,
     head: 2,
   });
+});
+
+test("selected line break moves the visual caret to the next line start", () => {
+  const lines = ["abcdef", "ghij"];
+  const text = lines.join("\n");
+  const cursor = lineByteToOffset(lines, 0, 6);
+  assert.equal(cursor, 6);
+  const selection = visualSelectionOffsets(lines, "visual", 0, 6, [1, 1]);
+  assert.deepEqual(selection, { anchor: 0, head: 7 });
+  const lineBreakAtCursor = text.slice(cursor, cursor + 1) === "\n";
+  assert.equal(
+    visualCaretDisplayOffset("visual", cursor, selection.head, lineBreakAtCursor),
+    7,
+  );
+  // The last character is not a line break: keep the caret on its own cell.
+  const lastChar = lineByteToOffset(lines, 0, 5);
+  const lastSelection = visualSelectionOffsets(lines, "visual", 0, 5, [1, 1]);
+  assert.equal(
+    visualCaretDisplayOffset(
+      "visual",
+      lastChar,
+      lastSelection.head,
+      text.slice(lastChar, lastChar + 1) === "\n",
+    ),
+    lastChar,
+  );
+  // Linewise and normal modes never move into the left margin.
+  assert.equal(visualCaretDisplayOffset("visual-line", cursor, 7, true), cursor);
+  assert.equal(visualCaretDisplayOffset("normal", cursor, 7, true), cursor);
+  // A reverse selection keeps the caret on the line-end cell.
+  assert.equal(visualCaretDisplayOffset("visual", cursor, cursor, true), cursor);
+});
+
+test("margin caret box ends at the first character and never overlaps it", () => {
+  assert.deepEqual(marginCaretBox(100, 8), { left: 92, width: 8 });
+  assert.deepEqual(marginCaretBox(100.6, 8), { left: 92, width: 8 });
+  assert.deepEqual(marginCaretBox(3, 8), { left: 0, width: 3 });
+  assert.deepEqual(marginCaretBox(0.4, 8), { left: 0, width: 2 });
 });
 
 test("motion mappings delegate gj/gk to the plugin", () => {

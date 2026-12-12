@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
+### Added
+
+- **input**: let Neovim own insert-mode input by default (`neovimOwnsInsertKeys`), with
+  blacklist/whitelist lists written in Neovim notation, optional mode prefixes, immutable
+  defaults (`<C-z>`, `<C-y>`, `<A-f4>`), conflict detection and bilingual notices.
+- **sync**: queue text patches, keys, cursor writes and buffer switches in one write queue
+  with a configurable timeout; track `changedtick` for local echoes and gate input until
+  source-mode activation has synchronized text, cursor and scroll position.
+- **IME**: provisional-range composition; the final composed text is removed locally and
+  sent to Neovim as input.
+- **docs**: document the required `vim.g.morz` `init.lua` block for disabling insert-mode
+  completion, including plugin-loading and `<Nop>` recommendations.
+
+### Changed
+
+- **input**: ask `ctx.ui.matchesShortcut()` for every key and drop the built-in host
+  shortcut list, so host bindings, user rebinds and other plugin hotkeys are honoured
+  without a maintained copy.
+- **sync**: when Morz and Neovim both changed, Neovim wins; when only Morz changed it is
+  pushed, and when only Neovim changed it is pulled into source mode.
+- **lifecycle**: leaving source mode sends `<Esc>` so Neovim returns to normal mode.
+- **settings**: the sync queue timeout now defaults to 10000 ms; setting it to `0` disables
+  the timeout.
+- **settings**: start with an empty whitelist textarea and migrate legacy JSON lists to
+  Neovim notation (an empty `[]` becomes empty text).
+- **settings**: flash labels, the Morz cmdline palette and `:` completion are always on and
+  are no longer exposed as settings.
+- **input**: blacklisted insert-mode control keys fall through to Morz and then the WebView
+  default again; only non-insert blacklisted keys are swallowed when the host does not own
+  them.
+
+### Fixed
+
+- **settings**: persist the default 10000 ms sync-queue timeout so the settings form shows
+  `10000` instead of `0` on a fresh install.
+- **visual**: draw the caret for a selected line break in the blank cell left of the next
+  line's first character, so the block never covers that character, and keep a line-end
+  caret one cell wide instead of measuring across visual rows.
+
 ## [0.1.2] - 2026-12-12
 
 ### Added
@@ -223,7 +264,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clear the initial buffer setup from Neovim's undo history so `u` only undoes edits.
 - Treat cursor/mode RPC timeouts as recoverable instead of terminating the session.
 
-[Unreleased]: https://github.com/Immortal-Sty/morz-neovim/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/Immortal-Sty/morz-neovim/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Immortal-Sty/morz-neovim/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/Immortal-Sty/morz-neovim/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Immortal-Sty/morz-neovim/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Immortal-Sty/morz-neovim/releases/tag/v0.1.0

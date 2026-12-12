@@ -42,14 +42,17 @@ Project-specific rules. They supplement `AGENTS.md` and the official Morz SDK do
 - Capture `keydown` on `view.contentDOM` in the capture phase.
 - Consume keys only when: plugin enabled, source mode, reading mode off, active view, not
   composing, and a Neovim session is active.
-- Let host shortcuts through: `Ctrl+E`, `Ctrl+/`, `Ctrl+S`, `Ctrl+P`, `Ctrl+O`,
-  `Ctrl+Shift+F`, `Ctrl+,`, `F1`, and Meta combinations.
-- The `sendToNeovimKeys` setting is a structured `KeyboardEvent` list, not a key-string
-  syntax. Matching uses `code`, `key`, and modifier booleans. Configured keys override Morz
-  shortcuts in source mode, including in insert mode.
+- Let host shortcuts through: check `event.defaultPrevented`, then ask
+  `ctx.ui.matchesShortcut(event)`. Do not hardcode a host shortcut list.
+- The `sendToNeovimKeys` and `keepInMorzKeys` settings use Neovim notation with optional
+  mode prefixes (`n:`, `i:`, `v:`, `V:`, `s:`, `o:`, `R:`), one key per line.
+  Normalize entries to modifier + key descriptors. Immutable defaults are
+  whitelist `<C-z>`/`<C-y>` and blacklist `<A-f4>`; conflicts disable the key and report.
 - Normal/visual/cmdline keys go to `nvim_input`.
-- Insert mode: CodeMirror handles typing; sync batched text changes to Neovim; `Esc`, `Ctrl-[`,
-  `Ctrl-c` go to Neovim.
+- Insert mode: when `neovimOwnsInsertKeys` is on, forward keys with `nvim_input` and mirror
+  buffer events; `Esc`, `Ctrl-[`, `Ctrl-c` go through the leave-insert queue. IME uses a
+  provisional range and sends the final text as input. Blacklisted insert keys stay local and
+  may fall through to the WebView default; unowned blacklisted non-insert keys are swallowed.
 - Synchronize buffer, cursor, selection, and mode both ways. Use origin/suppression flags to
   prevent echo loops.
 - Convert Neovim byte columns to UTF-16 offsets and back. Test CJK, emoji, combining marks,

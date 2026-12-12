@@ -144,27 +144,27 @@ No npm dependency is required; the codec is in the single `main.js` file.
 
 ### 5.1 Undo
 
-Normal/visual `u` / `Ctrl-r` go to Neovim; Neovim buffer events are applied to CodeMirror.
-Insert typing stays in CodeMirror and is sent incrementally, so Neovim records it too.
-All edits inside one Insert session are joined into one Neovim undo block
-(`undojoin` runs in the same Lua call as the patch); `iabc<Esc>u` removes the whole insert.
-This is **not** one unified history yet: normal-mode undo is Neovim-authoritative, while
-insert typing still has a separate CodeMirror history. A future version should make Neovim
-the single source of truth for undo.
+When `neovimOwnsInsertKeys` is on, normal and insert editing are Neovim-authoritative:
+insert keys are sent with `nvim_input`, Neovim records its own undo blocks, and buffer events
+are mirrored into CodeMirror. The CodeMirror history is a mirror and is not the undo source.
+Local text patches that still originate in the editor (IME composition, blacklisted keys)
+use `undojoin` in the same Lua call, so they merge into the active Neovim insert session.
+`<C-z>` and `<C-y>` are immutable whitelist entries: they never reach Morz undo/redo. The
+plugin also installs global `<Nop>` mappings for them after the RPC handshake, so they cannot
+suspend or scroll the embedded Neovim.
 
 ### 5.2 Insert lifecycle
 
-- `Esc` / `Ctrl-[` / `Ctrl-C` first await the pending incremental change queue, then send
-  the key; keys pressed afterwards queue behind it.
-- IME `compositionstart` / `compositionend` toggles a client-level `composing` flag:
-  keys and Neovim cursor events are ignored while composing; the final text is flushed
-  before a queued Esc.
-- Dot repeat: the insert session's net text change (inserted text + deleted count) is taken
-  from a bounded window around the cursor and replayed as keys in a temporary floating
-  buffer before `<Esc>`, populating Neovim's global redo buffer. `.` then runs natively;
-  text, newlines, deletions, `o`/`O`, and counts/operators behave as Neovim allows. The
-  newline opened by `o`/`O` is not fed back, so the original command stays in the redo
-  buffer. Multi-cursor/selection inserts are skipped.
+- `Esc` / `Ctrl-[` / `Ctrl-C` go through `enqueueLeaveInsert`, which runs in the same write
+  queue after pending text patches; keys pressed afterwards queue behind it.
+- IME `compositionstart` / `compositionend` toggles `composing`, records a provisional range,
+  and stops local text sync. On `compositionend` the provisional text is removed without
+  entering the Morz/CM6 history and the final text is sent as `nvim_input`; Neovim's buffer
+  event then writes the authoritative text back.
+- Dot repeat is native for forwarded insert keys. `syncDotRepeatForInsert` remains only for
+  local text patches (IME/blacklist); forwarded keys leave `dotOrigin` empty.
+- Keys pressed while `syncReady` is false are queued in `pendingKeys` and flushed after the
+  activation sync completes.
 
 ### 5.3 Visible views (v1.16)
 
@@ -259,7 +259,7 @@ through the Neovim cmdline; `msg_history_show` prints to the WebView console. `c
 accepts chunk arrays, strings and `{ text }` objects because Neovim's payload shape varies.
 
 The old `cmdlineArmed` / `cmdlineBuffer` path remains only as a fallback when the host has
-no `quickPick` or the user disables `cmdlinePalette`.
+no `quickPick`.
 
 Save failures (untitled, read-only, disk errors) show a bilingual warning and are logged to
 the WebView console. `active.isReadOnly()` blocks saving read-only documents before
@@ -287,7 +287,8 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
 - Morz 0.3.15+ draws a CodeMirror `.cm-cursor` element. The plugin hides that
   element in source-mode normal / visual / visual-line / replace (and cmdline) and draws
   its own fixed-position `.morz-neovim-visual-caret` overlay from the Neovim cursor
-  offset. Insert mode keeps Morz's `.cm-cursor`; the overlay is removed. This avoids the
+  offset, except when a charwise visual selection includes the line break (see 5.9).
+  Insert mode keeps Morz's `.cm-cursor`; the overlay is removed. This avoids the
   double caret (Morz + overlay) in visual mode.
 - The overlay uses the same style mapping as the CSS caret rules:
   `block` / `block-outline` / `half-block` -> block-like; `bar*` -> thin vertical;
@@ -314,7 +315,7 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
 - Labels/ranges are drawn in a fixed, `pointer-events: none` layer using
   `view.coordsAtPos`, so they follow CodeMirror wrapping and scroll. The layer is
   cleared on document switch, leaving source mode, or disabling the setting.
-- `flashLabels` (default on) toggles the bridge.
+- The flash bridge is always on while source mode is active.
 - flash's char mode defaults `jump_labels = false`; labels normally come from the
   search or treesitter modes.
 
@@ -340,6 +341,14 @@ cursor inside the input queue. Operator-pending and macros keep Neovim's behavio
   small overlay caret at Neovim's cursor (the active end) using the current cursor style;
   it is removed when visual mode ends. The caret is re-rendered on every event even when
   the inclusive CodeMirror range is unchanged (moving the head inside the last cell).
+- Selecting the line break with a charwise selection (`v`, then `l` past the end of the
+  line) leaves the Neovim cursor on the newline while the CodeMirror range ends at the next
+  line start. The overlay follows that active edge and fills the blank cell immediately
+  left of the next line's first character: its right edge is that character's left
+  boundary and its width is one `defaultCharacterWidth`, so a block never covers the
+  unselected character. Linewise selections, reverse selections and normal mode keep the
+  caret on the line-end cell. A line-end caret keeps its fallback width inside the same
+  visual row instead of measuring across rows.
 
 ### 5.10 Rename and buffer re-key
 
@@ -366,41 +375,90 @@ A single `ViewPlugin` is registered with `ctx.editor.registerExtension`:
 - adds a capture `keydown` listener on `view.contentDOM`;
 - removes it in `destroy`;
 - handles only source mode, non-reading, focused editor, non-composing;
-- checks the structured `sendToNeovimKeys` set first; matching keys override Morz shortcuts
-  and are sent to Neovim even in insert mode;
-- otherwise asks `ctx.ui.matchesShortcut(event)` (v1.19) and falls back to a built-in list
-  on older hosts. Deleted host bindings become free; rebound defaults stay reserved;
-  `Alt+F4` is always treated as a host/OS shortcut and is never sent to Neovim;
-- normal/visual `:` -> command palette (when available);
-- cursor visibility: when a Neovim cursor event moves outside the viewport, the
-  selection dispatch includes `EditorView.scrollIntoView(head, { y: "nearest" })` so
-  Morz scrolls just enough; when the user scrolls Morz, a debounced check moves the cursor
-  to the nearest visible line and syncs it back to Neovim. `Ctrl-U` / `Ctrl-D` stay
-  forwarded to Neovim and need no special case;
-- normal/visual -> `nvim_input`;
-- insert -> CM6 typing, except `Esc` / `Ctrl-[` / `Ctrl-c`.
-- modifier-only keys (`Shift` / `Control` / `Alt` / `Meta`) and lock keys are ignored;
-  `F1`–`F12` / context-menu use Neovim key notation instead of literal names.
+- keeps a coarse `mode` for rendering plus a `rawMode` string from Neovim
+  (`i`, `n`, `no`, `v`, `V`, `s`, `R`, `c`, `t`) for mode-prefixed shortcut lists;
+- routes every key through one order:
+  1. **conflict** — the key is in both lists for an overlapping mode: consume it, log in the
+     console, and show one notice per key;
+  2. **whitelist** (`sendToNeovimKeys`) — consume and send with `nvim_input`;
+  3. **host shortcut** — `ctx.ui.matchesShortcut(event)`; let Morz handle it;
+  4. **blacklist** (`keepInMorzKeys`) — insert mode hands the key to Morz/CodeMirror (and
+     then the WebView default); normal, visual, replace and command-line modes consume it when
+     the host does not own it;
+  5. **insert forwarding** — when `neovimOwnsInsertKeys` is on, every remaining insert-mode
+     key is sent with `nvim_input`; `Esc` / `Ctrl-[` / `Ctrl-C` go through the leave-insert path;
+  6. **normal/visual** — send with `nvim_input`; `:` still opens the command palette when
+     available.
+- the window-capture listener checks conflict and whitelist first so those keys are consumed
+  before Morz/CM6 keymaps; the per-view listener repeats the same routing as a fallback.
 
-Morz's official SDK documents editor shortcuts as CM6 keymap extensions
-(`ctx.editor.registerExtension` / `ctx.editor.cm.keymap`). Those handlers run at the editor
-level, later than a window-capture listener. The plugin therefore installs a window-capture
-listener for configured override keys, calls `preventDefault` +
-`stopImmediatePropagation`, and only then sends the key to Neovim. The per-view listener has
-its own structured override check as a fallback.
+Shortcut lists use Neovim notation, one key per line, with optional mode prefixes:
 
-`matchesShortcut` is queried after the configured override list and before the insert/normal
-split. The plugin's own recorded hotkeys are not counted by the host, so the override list
-still wins. If the host is older, `isHostShortcut` keeps the previous behaviour.
-
-It stores native `KeyboardEvent` fields, not key strings:
-
-```json
-{ "code": "KeyR", "key": "r", "ctrlKey": true,
-  "shiftKey": false, "altKey": false, "metaKey": false }
+```text
+<C-r>
+i:<C-n>
+i,v:<A-j>
+n:<C-s>
 ```
 
+- no prefix means all modes; supported prefixes are `n`, `i`, `v`, `V`, `s`, `o`, `R`;
+- multi-key sequences, `<Leader>`, `<Plug>`, `<SID>` and `<expr>` are rejected;
+- `<lt>`, `<Space>`, `<Bar>`, `<Bslash>` are the escaped literals;
+- built-in immutable whitelist defaults: `<C-z>`, `<C-y>`; blacklist default: `<A-f4>`;
+- a key in both lists for overlapping modes is disabled. The same applies to a user entry
+  conflicting with a built-in default;
+- entries are stored as normalized `Ctrl/Shift/Alt/Meta + key` descriptors, not strings.
+
+`matchesShortcut` is queried after conflict/whitelist and before blacklist/insert forwarding.
+The plugin's own recorded hotkeys are not counted by the host, so the whitelist still wins.
+The plugin keeps no hardcoded host-shortcut list.
+
+IME composition is handled with a provisional range:
+
+- `compositionstart` records the selection, sets `composing`, and stops local text sync;
+- CodeMirror renders the composition locally;
+- `compositionend` waits one tick, removes the provisional text without adding it to the
+  Morz/CM6 history, and sends the final text through the write queue as `nvim_input`;
+- Neovim's buffer event applies the authoritative text back to CodeMirror;
+- keys during composition are not forwarded.
+
+Insert-mode completion is owned by Morz. The README documents the required `init.lua` block
+(`completeopt`, `complete`, `completefunc`, `omnifunc`, `tagfunc`, and the `<C-x>` / `<C-n>` /
+`<C-p>` mappings). Those mappings are global; `{ buffer = true }` at `init.lua` time would only
+affect the initial empty buffer. Completion plugins must be skipped under `vim.g.morz` or the
+user can pass `--clean`.
+
 An `EditorView.updateListener` forwards doc/selection changes to the active session.
+
+## 6.1 Write queue and synchronization gate
+
+All Neovim writes share one `writeQueue`: text patches, `nvim_input`, cursor writes, buffer
+switches, UI attach and Lua calls. Text patches are queued before subsequent keys, so a key
+cannot overtake an IME/blacklist edit. Each queued item has a timeout from
+`rpcQueueTimeout` (default 10000 ms; 0 disables it); on timeout the client sets `suspended`,
+drops pending keys, shows an error
+and recommends the `Neovim: reload` command.
+
+`changedtick` is read before a local patch and stored as `entry.localTick`. `nvim_buf_lines_event`
+carries its tick; events with `tick <= localTick` are local echoes and are not applied again
+to CodeMirror. Remote events update `entry.lines` and `entry.syncedText`.
+
+`setActive(true)` and `syncTarget()` increment `syncCount` and clear `syncReady`. Any key that
+should go to Neovim while `syncReady` is false is appended to `pendingKeys`; `endSync()` flushes
+them only after text, current buffer, cursor and scroll position are ready.
+
+## 6.2 Document conflict policy
+
+Each buffer keeps `syncedText` (the last text known to both sides). On entering source mode:
+
+| Morz changed | Neovim changed | Result |
+| --- | --- | --- |
+| no | no | no text write; cursor and scroll only |
+| yes | no | Morz text is pushed to Neovim |
+| no | yes | Neovim text replaces the current views |
+| yes | yes | Neovim wins; views are replaced and a warning is shown |
+
+Leaving source mode sends `<Esc>` so the embedded Neovim returns to normal mode.
 
 ## 7. Fonts
 
