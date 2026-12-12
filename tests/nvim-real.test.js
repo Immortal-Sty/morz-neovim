@@ -146,10 +146,22 @@ maybe("real nvim --embed: handshake, buffer sync and autocmd events", async (t) 
   await waitFor(() =>
     events.some((event) => event[0] === "ModeChanged" && event[1] === "n"),
   );
+  // Trigger a deterministic CursorMoved pair instead of relying on the timing of
+  // the insert-mode cursor event.
+  await rpc.request("nvim_input", ["h"]);
+  await rpc.request("nvim_input", ["l"]);
 
   const lines = await rpc.request("nvim_buf_get_lines", [buf, 0, -1, false]);
   assert.deepEqual(lines, ["Xhello", "world", ""]);
 
+  await waitFor(() =>
+    events.some(
+      (event) =>
+        (event[0] === "CursorMovedI" || event[0] === "CursorMoved") &&
+        event[2] === 1 &&
+        event[3] === 1,
+    ),
+  );
   const cursorEvents = events.filter(
     (event) => event[0] === "CursorMovedI" || event[0] === "CursorMoved",
   );
