@@ -117,6 +117,7 @@ end
 | Extra Neovim arguments | empty | Whitespace-split, quotes supported. Add `--clean` to skip `init.lua`/plugins |
 | Use code font for source mode | on | Scoped `--monospace` override |
 | Follow Neovim `guicursor` | on | Use the shape from `mode_info_set`; per-mode settings are the fallback |
+| Relative line numbers | on | Source-mode gutter shows the distance from the cursor line; the cursor line keeps its absolute number |
 | Show Neovim messages as notices | on | Forward `msg_show` to Morz notices |
 | Show status bar item | on | Mode/status indicator |
 | Cursor: normal mode | block | see cursor styles below |
@@ -150,6 +151,10 @@ and `underscore` (underlines and horizontal bars). The block style keeps the car
 the block fill and repaints the character under it in the editor background color, so the
 glyph stays visible. The caret blinks while the selection is empty; selected text keeps a
 static cursor/selection without blinking.
+
+With **Relative line numbers** on, the source-mode gutter shows the distance from the cursor
+line; the cursor line itself keeps its absolute number. Turn the setting off to restore
+Morz's absolute gutter.
 
 ### Shortcut lists
 

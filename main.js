@@ -24,6 +24,7 @@ const DEFAULTS = {
   forceCodeFont: true,
   showStatus: true,
   followGuicursor: true,
+  relativeLineNumbers: true,
   flashLabels: true,
   cmdlinePalette: true,
   cmdlineCompletion: true,
@@ -84,6 +85,7 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
 let activeState = null;
+const relativeLineGutterState = new WeakMap();
 
 // ---------------------------------------------------------------------------
 // Generic helpers
@@ -430,6 +432,72 @@ function marginCaretBox(left, unit) {
   const right = Math.floor(left);
   const boxLeft = Math.max(0, right - unit);
   return { left: boxLeft, width: Math.max(2, right - boxLeft) };
+}
+
+// Vim's relativenumber keeps the absolute number on the cursor line and shows
+// the distance to it everywhere else.
+function relativeLineLabel(line, cursorLine) {
+  const distance = Math.abs(line - cursorLine);
+  return String(distance === 0 ? line : distance);
+}
+
+// Morz renders its own source-mode gutter; ctx.editor.cm does not expose the
+// CM6 gutter constructors, so rewrite the existing number spans in place. This
+// keeps the host layout, wrapping, folding, scroll and active-line styling.
+function applyRelativeLineNumbers(view, enabledOverride) {
+  if (!view || !view.dom || !view.state) return;
+  const sourceMode = document.documentElement.classList.contains("morz-neovim-source");
+  const configured =
+    !!activeState?.settings?.enabled &&
+    (activeState.settings.relativeLineNumbers ?? DEFAULTS.relativeLineNumbers);
+  const enabled =
+    enabledOverride === undefined ? sourceMode && configured : !!enabledOverride;
+  const gutter = view.dom.querySelector(".cm-gutter.cm-doc-lineNumbers");
+  if (!gutter) return;
+  const elements = Array.from(gutter.querySelectorAll(".cm-gutterElement")).filter(
+    (el) => el.style.visibility !== "hidden",
+  );
+  if (!elements.length) return;
+  const doc = view.state.doc;
+  const head = Math.min(view.state.selection.main.head, doc.length);
+  const cursorLine = doc.lineAt(head).number;
+  const lines = [];
+  let lastLine = 0;
+  for (const block of view.viewportLineBlocks || []) {
+    const line = doc.lineAt(block.from);
+    if (line.number === lastLine) continue;
+    lastLine = line.number;
+    lines.push(line);
+  }
+  if (lines.length !== elements.length) {
+    // The host gutter structure no longer matches the viewport. Do not guess;
+    // when disabling, only undo elements that still show our relative label.
+    if (!enabled) {
+      for (const el of elements) {
+        const remembered = relativeLineGutterState.get(el);
+        const span = el.querySelector(".cm-doc-line-number");
+        if (remembered && span && span.textContent === remembered.relative) {
+          span.textContent = remembered.absolute;
+        }
+        relativeLineGutterState.delete(el);
+      }
+    }
+    return;
+  }
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i];
+    const span = el.querySelector(".cm-doc-line-number");
+    if (!span) continue;
+    const line = lines[i];
+    const absolute = String(line.number);
+    const label = enabled ? relativeLineLabel(line.number, cursorLine) : absolute;
+    if (span.textContent !== label) span.textContent = label;
+    if (enabled) {
+      relativeLineGutterState.set(el, { absolute, relative: label });
+    } else {
+      relativeLineGutterState.delete(el);
+    }
+  }
 }
 
 function diffLines(oldLines, newLines) {
@@ -6253,6 +6321,11 @@ function syncRootClasses(ctx) {
   const mode = detectMode(ctx);
   const readingNow = isReading(ctx) || mode === "reading";
   updateRootClasses(mode, readingNow);
+  try {
+    applyRelativeLineNumbers(ctx.editor.view());
+  } catch {
+    // The editor may be between documents.
+  }
 }
 
 function syncMode(ctx) {
@@ -6261,6 +6334,11 @@ function syncMode(ctx) {
   const mode = detectMode(ctx);
   const readingNow = isReading(ctx) || mode === "reading";
   updateRootClasses(mode, readingNow);
+  try {
+    applyRelativeLineNumbers(ctx.editor.view());
+  } catch {
+    // The editor may be between documents.
+  }
   const active = isSourceActive(ctx);
   if (state.client && state.client.active !== active) {
     state.client.setActive(active).catch((error) => {
@@ -6542,6 +6620,17 @@ async function activate(ctx) {
       ),
     },
     {
+      key: "relativeLineNumbers",
+      label: tr(ctx, "settings.relativeLineNumbers", "Relative line numbers", "相对行号"),
+      type: "boolean",
+      help: tr(
+        ctx,
+        "settings.relativeLineNumbers.help",
+        "In source mode, show the distance from the cursor line instead of absolute numbers. The cursor line keeps its absolute number.",
+        "源码模式下显示与光标行的距离，而不是绝对行号；光标行仍显示绝对行号。",
+      ),
+    },
+    {
       key: "showNeovimMessages",
       label: tr(ctx, "settings.showNeovimMessages", "Show Neovim messages as notices", "用通知显示 Neovim 消息"),
       type: "boolean",
@@ -6739,6 +6828,7 @@ async function activate(ctx) {
               view.contentDOM.addEventListener("compositionstart", this.onCompositionStart, true);
               view.contentDOM.addEventListener("compositionend", this.onCompositionEnd, true);
               this.onScroll = () => {
+                applyRelativeLineNumbers(view);
                 const state = activeState;
                 if (state?.client) {
                   state.client.repositionFlash();
@@ -6758,6 +6848,14 @@ async function activate(ctx) {
         ),
         EditorView.updateListener.of((update) => {
           const state = activeState;
+          if (
+            update.docChanged ||
+            update.selectionSet ||
+            update.geometryChanged ||
+            update.viewportChanged
+          ) {
+            applyRelativeLineNumbers(update.view);
+          }
           if (!state?.client) return;
           if (update.docChanged && !state.incrementalChanges) state.client.onDocChanged(update.view);
           if (update.selectionSet) state.client.onSelectionChanged(update.view);
@@ -6790,6 +6888,11 @@ async function activate(ctx) {
 function deactivate() {
   const state = activeState;
   if (!state) return;
+  try {
+    applyRelativeLineNumbers(state.ctx?.editor?.view?.(), false);
+  } catch {
+    // Best effort: the host may already have disposed the view.
+  }
   activeState = null;
 
   try {
@@ -6863,6 +6966,7 @@ module.exports = {
     visualCaretDisplayOffset,
     marginCaretBox,
     firstGrapheme,
+    relativeLineLabel,
     dotRepeatSyncLua: NEOVIM_DOTREPEAT_SYNC_LUA,
     dotRepeatRestoreLua: NEOVIM_DOTREPEAT_RESTORE_LUA,
     setTextLua: NEOVIM_SET_TEXT_LUA,

@@ -309,6 +309,22 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
   closing the last tab (empty/destroyed view, stale cursor) clears the overlay instead of
   throwing `Invalid position … in document of length 0`.
 
+### 5.6.1 Relative line numbers
+
+- Morz renders its own source-mode gutter (`.cm-gutter.cm-doc-lineNumbers`), and
+  `ctx.editor.cm` does not expose the CodeMirror `gutter` / `GutterMarker` constructors.
+  The plugin therefore rewrites the `.cm-doc-line-number` text inside the existing host
+  gutter instead of registering a second gutter.
+- Elements are mapped to logical lines by zipping the visible gutter elements with
+  `view.viewportLineBlocks` (deduplicated by line number), so wrapped lines, folds and
+  scrolling keep the host layout. The cursor line (from the synced CodeMirror selection)
+  shows its absolute number; every other visible line shows `Math.abs(line - cursorLine)`.
+- The rewrite runs after doc/selection/geometry/viewport updates, on editor scroll, and on
+  settings/mode changes. Turning `relativeLineNumbers` off (or leaving source mode) restores
+  the original absolute numbers.
+- If the host gutter structure or class names change, the mapping is skipped and absolute
+  numbers remain; there is no second gutter or layout patch.
+
 ### 5.7 Flash labels (extmark bridge)
 
 - While source mode is active, poll `nvim_buf_get_extmarks(buf, flashNs, 0, -1,

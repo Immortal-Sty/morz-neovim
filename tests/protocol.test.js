@@ -34,6 +34,7 @@ const {
   visualCaretDisplayOffset,
   marginCaretBox,
   firstGrapheme,
+  relativeLineLabel,
   diffLines,
   lineEventChange,
   nvimKey,
@@ -520,6 +521,15 @@ test("block caret resolves one visible grapheme", () => {
   assert.equal(firstGrapheme("\r\nrest"), "");
   assert.equal(firstGrapheme("\trest"), "");
   assert.equal(firstGrapheme(""), "");
+});
+
+test("relative line labels keep the absolute number on the cursor line", () => {
+  assert.equal(relativeLineLabel(5, 5), "5");
+  assert.equal(relativeLineLabel(4, 5), "1");
+  assert.equal(relativeLineLabel(6, 5), "1");
+  assert.equal(relativeLineLabel(1, 5), "4");
+  assert.equal(relativeLineLabel(50, 5), "45");
+  assert.equal(relativeLineLabel(50, 1), "49");
 });
 
 test("motion mappings delegate gj/gk to the plugin", () => {

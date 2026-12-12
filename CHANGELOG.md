@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **line numbers**: add a `relativeLineNumbers` setting (default on) that turns Morz's
+  source-mode gutter into distance-from-cursor numbers; the cursor line keeps its absolute
+  number. The host gutter keeps its layout and styling, and absolute numbers return when the
+  setting is off or the gutter structure changes.
+
 ### Changed
 
 - **cursor**: keep the caret color as the block fill and repaint the character under the
