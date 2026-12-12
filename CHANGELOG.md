@@ -42,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **settings**: persist the default 10000 ms sync-queue timeout so the settings form shows
   `10000` instead of `0` on a fresh install.
+- **visual**: draw the caret for a selected line break in the blank cell left of the next
+  line's first character, so the block never covers that character, and keep a line-end
+  caret one cell wide instead of measuring across visual rows.
 
 ## [0.1.2] - 2026-12-12
 

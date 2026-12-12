@@ -31,6 +31,8 @@ const {
   flashItemsFromExtmarks,
   minimalContiguousChange,
   visualSelectionOffsets,
+  visualCaretDisplayOffset,
+  marginCaretBox,
   diffLines,
   lineEventChange,
   nvimKey,
@@ -469,6 +471,44 @@ test("visual selections map anchor and head", () => {
     anchor: 2,
     head: 2,
   });
+});
+
+test("selected line break moves the visual caret to the next line start", () => {
+  const lines = ["abcdef", "ghij"];
+  const text = lines.join("\n");
+  const cursor = lineByteToOffset(lines, 0, 6);
+  assert.equal(cursor, 6);
+  const selection = visualSelectionOffsets(lines, "visual", 0, 6, [1, 1]);
+  assert.deepEqual(selection, { anchor: 0, head: 7 });
+  const lineBreakAtCursor = text.slice(cursor, cursor + 1) === "\n";
+  assert.equal(
+    visualCaretDisplayOffset("visual", cursor, selection.head, lineBreakAtCursor),
+    7,
+  );
+  // The last character is not a line break: keep the caret on its own cell.
+  const lastChar = lineByteToOffset(lines, 0, 5);
+  const lastSelection = visualSelectionOffsets(lines, "visual", 0, 5, [1, 1]);
+  assert.equal(
+    visualCaretDisplayOffset(
+      "visual",
+      lastChar,
+      lastSelection.head,
+      text.slice(lastChar, lastChar + 1) === "\n",
+    ),
+    lastChar,
+  );
+  // Linewise and normal modes never move into the left margin.
+  assert.equal(visualCaretDisplayOffset("visual-line", cursor, 7, true), cursor);
+  assert.equal(visualCaretDisplayOffset("normal", cursor, 7, true), cursor);
+  // A reverse selection keeps the caret on the line-end cell.
+  assert.equal(visualCaretDisplayOffset("visual", cursor, cursor, true), cursor);
+});
+
+test("margin caret box ends at the first character and never overlaps it", () => {
+  assert.deepEqual(marginCaretBox(100, 8), { left: 92, width: 8 });
+  assert.deepEqual(marginCaretBox(100.6, 8), { left: 92, width: 8 });
+  assert.deepEqual(marginCaretBox(3, 8), { left: 0, width: 3 });
+  assert.deepEqual(marginCaretBox(0.4, 8), { left: 0, width: 2 });
 });
 
 test("motion mappings delegate gj/gk to the plugin", () => {

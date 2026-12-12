@@ -141,7 +141,9 @@ Neovim `guicursor` shapes map to these: `block`; `ver25`/`ver50`/`ver80` ->
 
 Morz 0.3.15+ renders a CodeMirror caret. In source-mode normal / visual / visual-line /
 replace the plugin hides that caret and draws its own overlay at Neovim's cursor offset;
-visual selections therefore show a single caret. Insert mode keeps Morz's caret and uses
+visual selections therefore show a single caret. When a charwise visual selection includes
+the line break, the overlay is drawn in the blank cell left of the next line's first
+character, so the block never covers that character. Insert mode keeps Morz's caret and uses
 CSS `caret-shape`: `block` (outline/half-block render the same), `bar` (all bar widths),
 and `underscore` (underlines and horizontal bars). The caret blinks while the selection is
 empty; selected text keeps a static cursor/selection without blinking.
