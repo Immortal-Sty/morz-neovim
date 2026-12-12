@@ -71,6 +71,7 @@ morz-neovim/
 ├── CHANGELOG.md              # released + [Unreleased] changes
 ├── LICENSE
 ├── README.md                 # user-facing only
+├── icon.svg                  # market card icon (128×128, original artwork)
 ├── main.js                   # the ONLY runtime source file
 ├── manifest.json
 ├── package.json
@@ -141,7 +142,9 @@ morz-neovim/
 - All user-visible text MUST be bilingual through `ctx.i18n.t(key, { en, zh })`. Manifest
   `nameI18n.zh` and `descriptionI18n.zh` are mandatory.
 - `manifest.json` MUST have `"sdk": 1`, a valid single `category`, explicit `permissions`
-  including `"tools"`, and `tools: ["neovim"]`.
+  including `"tools"`, `tools: ["neovim"]`, and `"icon": "icon.svg"`. The icon stays a
+  128×128 SVG at the repository root: repository-relative path, no leading `/`, no `..`.
+  It is the artwork the market card shows, so it must be the project's own image.
 - All registrations must be disposable through the host or `ctx.onDispose`. No leaked
   listeners, timers, styles, or processes.
 - Catch async errors and report them with `ctx.ui.notice(..., { kind: "error" })`.

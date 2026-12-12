@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="morz-neovim-icon-title">
+  <title id="morz-neovim-icon-title">Morz Neovim</title>
+  <rect width="128" height="128" rx="28" fill="#57A143"/>
+  <path fill="#0F1A12" d="M28 100V28h18l36 45V28h18v72H82L46 55v45z"/>
+</svg>
