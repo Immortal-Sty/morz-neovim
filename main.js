@@ -389,6 +389,23 @@ function visualSelectionOffsets(lines, mode, headLine, headByte, visual) {
   return anchor <= head ? { anchor: from, head: to } : { anchor: to, head: from };
 }
 
+// Neovim lets the charwise visual cursor sit on the line break, but CodeMirror
+// then ends the selection at the next line start. Follow that active edge when
+// it is exactly the selected line break, so the drawn caret matches the range.
+function visualCaretDisplayOffset(mode, cursorOffset, selectionHead, lineBreakAtCursor) {
+  if (mode !== "visual" || !lineBreakAtCursor) return cursorOffset;
+  if (selectionHead !== cursorOffset + 1) return cursorOffset;
+  return cursorOffset + 1;
+}
+
+// Keep the overlay out of the editable text column: its right edge is the first
+// character's left boundary and it fills the blank cell immediately to the left.
+function marginCaretBox(left, unit) {
+  const right = Math.floor(left);
+  const boxLeft = Math.max(0, right - unit);
+  return { left: boxLeft, width: Math.max(2, right - boxLeft) };
+}
+
 function diffLines(oldLines, newLines) {
   let start = 0;
   while (start < oldLines.length && start < newLines.length && oldLines[start] === newLines[start]) {
@@ -2052,7 +2069,8 @@ class NeovimClient {
       this.clearVisualCaret();
       return;
     }
-    const docLength = view.state.doc ? view.state.doc.length : 0;
+    const doc = view.state.doc || null;
+    const docLength = doc ? doc.length : 0;
     const requestedOffset =
       state && typeof state.cursor === "number"
         ? state.cursor
@@ -2060,9 +2078,22 @@ class NeovimClient {
     // Closing the last tab can leave a stale cursor offset from the previous
     // document. coordsAtPos throws on out-of-range positions; clamp first.
     const offset = Math.max(0, Math.min(docLength, Number(requestedOffset) || 0));
+    // Neovim allows the charwise visual cursor to sit on the line break, but
+    // CodeMirror ends the selection at the next line start. Draw the caret on
+    // that active edge instead of on the line-end cell.
+    const lineBreakAtCursor =
+      !!doc && offset < docLength && doc.sliceString(offset, offset + 1) === "\n";
+    const selectionMain = view.state.selection?.main;
+    const displayOffset = visualCaretDisplayOffset(
+      this.mode,
+      offset,
+      selectionMain ? selectionMain.head : offset,
+      lineBreakAtCursor,
+    );
+    const inLeftMargin = displayOffset !== offset;
     let coords = null;
     try {
-      coords = view.coordsAtPos(offset);
+      coords = view.coordsAtPos(displayOffset);
     } catch {
       coords = null;
     }
@@ -2091,31 +2122,40 @@ class NeovimClient {
     }
     el.classList.toggle("morz-neovim-caret-blink", view.state.selection.main.empty);
     const caret = "var(--caret-color, var(--text-color))";
-    const charWidth = view.defaultCharacterWidth || 8;
-    let measuredWidth = coords.right - coords.left;
-    if (measuredWidth <= 2 && view.state?.doc) {
-      const doc = view.state.doc;
-      const neighbor = offset < doc.length ? offset + 1 : offset > 0 ? offset - 1 : offset;
-      if (neighbor !== offset) {
-        try {
-          const other = view.coordsAtPos(neighbor);
-          if (other) measuredWidth = Math.max(measuredWidth, Math.abs(other.left - coords.left));
-        } catch {
-          // Keep the fallback width.
+    const unitWidth = Math.max(4, view.defaultCharacterWidth || 8);
+    let cellWidth = unitWidth;
+    if (!inLeftMargin) {
+      let measuredWidth = coords.right - coords.left;
+      if (measuredWidth <= 2 && doc) {
+        const neighbor = offset < doc.length ? offset + 1 : offset > 0 ? offset - 1 : offset;
+        if (neighbor !== offset) {
+          try {
+            const other = view.coordsAtPos(neighbor);
+            // coordsAtPos() returns a zero-width rect at a line end. A neighbor
+            // on another visual row would turn the measurement into the
+            // horizontal distance between two rows; only compare inside a row.
+            if (other && Math.abs(other.top - coords.top) < 1) {
+              measuredWidth = Math.max(measuredWidth, Math.abs(other.left - coords.left));
+            }
+          } catch {
+            // Keep the fallback width.
+          }
         }
       }
+      cellWidth = Math.max(4, measuredWidth > 2 ? measuredWidth : unitWidth);
     }
-    const cellWidth = Math.max(
-      4,
-      measuredWidth > 2 ? measuredWidth : charWidth > 2 ? charWidth : 8,
-    );
     const cellHeight = Math.max(2, coords.bottom - coords.top);
+    // A caret on a selected line break fills the blank cell left of the next
+    // line's first character, with its right edge on that character's boundary.
+    const cell = inLeftMargin
+      ? marginCaretBox(coords.left, unitWidth)
+      : { left: coords.left, width: cellWidth };
     el.style.background = "transparent";
     el.style.border = "none";
     el.style.opacity = "0.9";
-    el.style.left = `${coords.left}px`;
+    el.style.left = `${cell.left}px`;
     el.style.top = `${coords.top}px`;
-    el.style.width = `${cellWidth}px`;
+    el.style.width = `${cell.width}px`;
     el.style.height = `${cellHeight}px`;
     const style = this.cursorStyleForVisual();
     if (style === "block-outline") {
@@ -2138,7 +2178,9 @@ class NeovimClient {
       el.style.background = caret;
     } else {
       const thickness = style === "bar-thin" ? 1 : style === "bar-thick" ? 4 : 2;
-      el.style.width = `${thickness}px`;
+      const barWidth = Math.min(thickness, cell.width);
+      el.style.width = `${barWidth}px`;
+      if (inLeftMargin) el.style.left = `${cell.left + cell.width - barWidth}px`;
       el.style.background = caret;
     }
   }
@@ -5984,6 +6026,8 @@ module.exports = {
     flashItemsFromExtmarks,
     minimalContiguousChange,
     visualSelectionOffsets,
+    visualCaretDisplayOffset,
+    marginCaretBox,
     dotRepeatSyncLua: NEOVIM_DOTREPEAT_SYNC_LUA,
     dotRepeatRestoreLua: NEOVIM_DOTREPEAT_RESTORE_LUA,
     setTextLua: NEOVIM_SET_TEXT_LUA,

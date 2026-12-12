@@ -287,7 +287,8 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
 - Morz 0.3.15+ draws a CodeMirror `.cm-cursor` element. The plugin hides that
   element in source-mode normal / visual / visual-line / replace (and cmdline) and draws
   its own fixed-position `.morz-neovim-visual-caret` overlay from the Neovim cursor
-  offset. Insert mode keeps Morz's `.cm-cursor`; the overlay is removed. This avoids the
+  offset, except when a charwise visual selection includes the line break (see 5.9).
+  Insert mode keeps Morz's `.cm-cursor`; the overlay is removed. This avoids the
   double caret (Morz + overlay) in visual mode.
 - The overlay uses the same style mapping as the CSS caret rules:
   `block` / `block-outline` / `half-block` -> block-like; `bar*` -> thin vertical;
@@ -340,6 +341,14 @@ cursor inside the input queue. Operator-pending and macros keep Neovim's behavio
   small overlay caret at Neovim's cursor (the active end) using the current cursor style;
   it is removed when visual mode ends. The caret is re-rendered on every event even when
   the inclusive CodeMirror range is unchanged (moving the head inside the last cell).
+- Selecting the line break with a charwise selection (`v`, then `l` past the end of the
+  line) leaves the Neovim cursor on the newline while the CodeMirror range ends at the next
+  line start. The overlay follows that active edge and fills the blank cell immediately
+  left of the next line's first character: its right edge is that character's left
+  boundary and its width is one `defaultCharacterWidth`, so a block never covers the
+  unselected character. Linewise selections, reverse selections and normal mode keep the
+  caret on the line-end cell. A line-end caret keeps its fallback width inside the same
+  visual row instead of measuring across rows.
 
 ### 5.10 Rename and buffer re-key
 
