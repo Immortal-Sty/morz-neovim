@@ -368,9 +368,8 @@ A single `ViewPlugin` is registered with `ctx.editor.registerExtension`:
 - handles only source mode, non-reading, focused editor, non-composing;
 - checks the structured `sendToNeovimKeys` set first; matching keys override Morz shortcuts
   and are sent to Neovim even in insert mode;
-- otherwise asks `ctx.ui.matchesShortcut(event)` (v1.19) and falls back to a built-in list
-  on older hosts. Deleted host bindings become free; rebound defaults stay reserved;
-  `Alt+F4` is always treated as a host/OS shortcut and is never sent to Neovim;
+- otherwise asks `ctx.ui.matchesShortcut(event)` (v1.19). Deleted host bindings become
+  free; rebound defaults stay reserved;
 - normal/visual `:` -> command palette (when available);
 - cursor visibility: when a Neovim cursor event moves outside the viewport, the
   selection dispatch includes `EditorView.scrollIntoView(head, { y: "nearest" })` so
@@ -391,7 +390,7 @@ its own structured override check as a fallback.
 
 `matchesShortcut` is queried after the configured override list and before the insert/normal
 split. The plugin's own recorded hotkeys are not counted by the host, so the override list
-still wins. If the host is older, `isHostShortcut` keeps the previous behaviour.
+still wins. The plugin keeps no hardcoded host-shortcut list.
 
 It stores native `KeyboardEvent` fields, not key strings:
 

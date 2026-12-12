@@ -111,9 +111,8 @@ combination. The plugin stores the native `KeyboardEvent` fields (`code`, `key`,
 - Keys not in the list keep Morz priority.
 - Plain characters in the list also intercept insert-mode typing.
 - Recording is ignored while an IME composition is active.
-- The plugin asks `ctx.ui.matchesShortcut(event)` when available, so deleting a Morz
-  shortcut frees the key for Neovim and rebinding a shortcut keeps the old default key
-  reserved. Older hosts fall back to the built-in list.
+- The plugin asks `ctx.ui.matchesShortcut(event)`, so deleting a Morz shortcut frees the
+  key for Neovim and rebinding a shortcut keeps the old default key reserved.
 
 Neovim starts automatically when source mode is activated and stays warm when you leave source
 mode. These two behaviors are fixed; they are not configuration items.

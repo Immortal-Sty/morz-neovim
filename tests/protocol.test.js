@@ -34,7 +34,6 @@ const {
   diffLines,
   lineEventChange,
   nvimKey,
-  isHostShortcut,
   mayChangeMode,
   mapNvimMode,
   shortcutEntryFromEvent,
@@ -187,11 +186,6 @@ test("KeyboardEvent to Neovim key notation", () => {
   assert.equal(mapNvimMode("rm"), "normal");
   assert.equal(mayChangeMode("i"), true);
   assert.equal(mayChangeMode("h"), false);
-  assert.equal(isHostShortcut({ key: "e", ctrlKey: true }), true);
-  assert.equal(isHostShortcut({ key: "r", ctrlKey: true }), false);
-  assert.equal(isHostShortcut({ key: "s", ctrlKey: true }), true);
-  assert.equal(isHostShortcut({ key: "F4", code: "F4", altKey: true }), true);
-  assert.equal(isHostShortcut({ key: "F4", code: "F4" }), false);
 });
 
 test("line helpers compute text length without joining", () => {

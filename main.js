@@ -754,18 +754,6 @@ function readUiBatch(batch) {
   return { name, args: batch[1] || [] };
 }
 
-function isHostShortcut(event) {
-  if (event.key === "F1") return true;
-  if (event.altKey && (event.key === "F4" || event.code === "F4")) return true;
-  if (event.metaKey) return true;
-  if (!event.ctrlKey) return false;
-  if (event.code === "Slash") return true;
-  const key = event.key.toLowerCase();
-  if (key === "/" || key === "e" || key === "s" || key === "p" || key === "o" || key === ",") return true;
-  if (event.shiftKey && key === "f") return true;
-  return false;
-}
-
 const MODIFIER_KEYS = new Set(["Control", "Shift", "Alt", "Meta"]);
 
 function shortcutEntryFromEvent(event) {
@@ -1642,7 +1630,6 @@ class NeovimClient {
     this.cmdlineArmed = false;
     this.cmdlineBuffer = "";
     this.hasQuickPick = typeof this.ctx.ui?.quickPick === "function";
-    this.hasMatchesShortcut = typeof this.ctx.ui?.matchesShortcut === "function";
     this.palette = null;
     this.paletteView = null;
     this.pendingRange = null;
@@ -1780,7 +1767,6 @@ class NeovimClient {
       cursorStyleEnabled: this.cursorStyleEnabled,
       showcmd: this.showcmd,
       quickPick: this.hasQuickPick,
-      matchesShortcut: this.hasMatchesShortcut,
     });
   }
 
@@ -2545,14 +2531,8 @@ class NeovimClient {
 
   hostOwnsShortcut(event) {
     if (event && event.defaultPrevented) return true;
-    if (this.hasMatchesShortcut) {
-      try {
-        if (this.ctx.ui.matchesShortcut(event)) return true;
-      } catch {
-        // Fall through to the legacy table.
-      }
-    }
-    return isHostShortcut(event);
+    // The host is the only source of truth for its own bindings (v1.19+).
+    return this.ctx.ui.matchesShortcut(event) === true;
   }
 
   useCmdlinePalette() {
@@ -5034,12 +5014,6 @@ function renderPanel(ctx) {
       : tr(ctx, "panel.quickPick.off", "legacy cmdline", "旧命令行"),
   );
   addRow(
-    tr(ctx, "panel.shortcuts", "Host shortcuts", "宿主快捷键"),
-    state.client?.hasMatchesShortcut
-      ? tr(ctx, "panel.shortcuts.matches", "matchesShortcut", "matchesShortcut")
-      : tr(ctx, "panel.shortcuts.fallback", "hardcoded fallback", "硬编码回退"),
-  );
-  addRow(
     tr(ctx, "panel.views", "Visible views", "可见视图"),
     state.client
       ? state.client.multiView
@@ -6002,7 +5976,6 @@ module.exports = {
     escapeNvimInputText,
     readUiBatch,
     nvimKey,
-    isHostShortcut,
     mayChangeMode,
     mapNvimMode,
     shortcutEntryFromEvent,

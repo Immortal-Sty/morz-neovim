@@ -42,8 +42,8 @@ Project-specific rules. They supplement `AGENTS.md` and the official Morz SDK do
 - Capture `keydown` on `view.contentDOM` in the capture phase.
 - Consume keys only when: plugin enabled, source mode, reading mode off, active view, not
   composing, and a Neovim session is active.
-- Let host shortcuts through: `Ctrl+E`, `Ctrl+/`, `Ctrl+S`, `Ctrl+P`, `Ctrl+O`,
-  `Ctrl+Shift+F`, `Ctrl+,`, `F1`, and Meta combinations.
+- Let host shortcuts through: check `event.defaultPrevented`, then ask
+  `ctx.ui.matchesShortcut(event)`. Do not hardcode a host shortcut list.
 - The `sendToNeovimKeys` setting is a structured `KeyboardEvent` list, not a key-string
   syntax. Matching uses `code`, `key`, and modifier booleans. Configured keys override Morz
   shortcuts in source mode, including in insert mode.

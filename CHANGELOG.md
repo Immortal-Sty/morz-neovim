@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **input**: ask `ctx.ui.matchesShortcut()` for every key and drop the built-in host
+  shortcut list, so host bindings, user rebinds and other plugin hotkeys are honoured
+  without a maintained copy.
+
 ## [0.1.2] - 2026-12-12
 
 ### Added
