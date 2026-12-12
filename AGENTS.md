@@ -5,6 +5,15 @@ external-tool runtime. It is not a Neovim plugin, not an Obsidian plugin, and no
 extension. The repository is public: everything committed here is readable by users and
 contributors.
 
+## Session working agreement
+
+- Before each operation, state the purpose of that operation. After it finishes, report what
+  happened and what changed.
+- If a requirement is ambiguous, underspecified, or needs a decision, ask the user directly
+  instead of guessing.
+- When debugging Morz, start it in the background and drive it through CDP; do not open or
+  foreground the Morz window manually. See [Local debugging](#local-debugging).
+
 ## Must-read documents
 
 Every agent working in this repository MUST read the following before changing code,
@@ -210,11 +219,31 @@ morz-neovim/
 ## Commands
 
 ```bash
-npm test       # unit/contract tests
-npm run check  # layout + syntax + required docs/manifest checks + tests
+npm test                              # unit/contract tests
+npm run check                         # layout + syntax + docs/manifest checks + tests
+node tests/check.js                   # structural checks only
+node --test tests/protocol.test.js    # one test file
 ```
 
-No runtime dependencies and no build step.
+No runtime dependencies and no build step. Node.js >= 20.
+
+`tests/nvim-real.test.js` spawns `nvim -N --clean --embed`; it skips automatically when
+`nvim` is not on `PATH`. Real-Neovim tests are timing-sensitive, so wait for the target
+event instead of asserting immediately after an adjacent event.
+
+## Local debugging
+
+Start Morz as a background process with WebView2 remote debugging enabled:
+
+```powershell
+Start-Process -FilePath "$env:LOCALAPPDATA\Morz\morz.exe" `
+  -Environment @{ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222' }
+```
+
+- Do not manually open or foreground the Morz window; drive the running page through CDP.
+- Avoid `Page.bringToFront` / focus emulation unless the task specifically needs visual
+  inspection.
+- Probe scripts belong in `temp/` and must never be required by `main.js`, tests, or docs.
 
 ## Definition of done
 
