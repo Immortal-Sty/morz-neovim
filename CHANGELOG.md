@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **docs**: warn that this plugin and Morz's built-in Vim mode capture the same source-mode
+  keys and must not be enabled together.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

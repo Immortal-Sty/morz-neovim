@@ -30,11 +30,16 @@ VSCode Neovim extension. Live preview and reading mode are deliberately untouche
 - Neovim 0.10+ (system install or host-downloaded).
 - No plugin build step and no runtime dependencies.
 
+> **Do not enable Morz's built-in Vim mode while this plugin is active.** Both capture
+> source-mode keys and cursor/selection state, so they conflict. Turn it off under
+> **Settings → Editor → Advanced → Vim keybindings (source mode only)**, and use either this
+> plugin or Morz's Vim mode, not both.
+
 ## Install
 
 1. Put `manifest.json` and `main.js` in a folder, for example `morz-neovim/`.
 2. In Morz: **Settings → Plugins → Install from local folder** and select the folder.
-3. Enable the plugin.
+3. Enable the plugin and leave Morz's built-in Vim mode off.
 4. Enter source mode (`Ctrl+/`). On first use, Morz asks for Neovim consent/download.
 5. Click the Neovim status bar item to open diagnostics if something fails.
 
