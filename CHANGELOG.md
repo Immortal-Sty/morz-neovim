@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **cursor**: keep the caret color as the block fill and repaint the character under the
+  block in the editor background color, so the glyph stays visible like a terminal block
+  cursor instead of being covered by an opaque rectangle.
+
 ### Fixed
 
 - **cursor**: map Neovim `guicursor` horizontal shapes to the underline styles so they are

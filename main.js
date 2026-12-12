@@ -193,6 +193,25 @@ function readModeInfoBatch(batch) {
   return null;
 }
 
+const GRAPHEME_SEGMENTER =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : null;
+
+// Return the first visible grapheme at a document offset. Line breaks and tabs
+// have no glyph, so the block caret stays solid over them.
+function firstGrapheme(text) {
+  if (!text) return "";
+  const head = text[0];
+  if (head === "\n" || head === "\r" || head === "\t") return "";
+  if (GRAPHEME_SEGMENTER) {
+    const first = GRAPHEME_SEGMENTER.segment(text)[Symbol.iterator]().next();
+    if (!first.done) return first.value.segment;
+  }
+  const codePoint = text.codePointAt(0);
+  return codePoint === undefined ? "" : String.fromCodePoint(codePoint);
+}
+
 function cursorStyleFromModeInfo(info) {  if (!info || typeof info !== "object") return null;
   const shape = info.cursor_shape;
   const percent = Number(info.cell_percentage);
@@ -2658,9 +2677,20 @@ class NeovimClient {
     const cell = inLeftMargin
       ? marginCaretBox(coords.left, unitWidth)
       : { left: coords.left, width: cellWidth };
+    el.textContent = "";
     el.style.background = "transparent";
     el.style.border = "none";
+    el.style.mixBlendMode = "normal";
     el.style.opacity = "0.9";
+    el.style.color = "";
+    el.style.fontFamily = "";
+    el.style.fontSize = "";
+    el.style.fontWeight = "";
+    el.style.fontStyle = "";
+    el.style.letterSpacing = "";
+    el.style.lineHeight = "";
+    el.style.textAlign = "";
+    el.style.whiteSpace = "";
     el.style.left = `${cell.left}px`;
     el.style.top = `${coords.top}px`;
     el.style.width = `${cell.width}px`;
@@ -2673,7 +2703,39 @@ class NeovimClient {
       el.style.height = `${cellHeight / 2}px`;
       el.style.background = caret;
     } else if (style === "block") {
+      // Keep the caret color as the block fill and repaint the character in the
+      // editor background color, so the glyph stays readable like a terminal
+      // block cursor instead of being covered by an opaque rectangle.
       el.style.background = caret;
+      el.style.opacity = "1";
+      const glyph = firstGrapheme(
+        doc.sliceString(offset, Math.min(doc.length, offset + 32)),
+      );
+      if (glyph && !inLeftMargin) {
+        try {
+          const at = view.domAtPos(offset);
+          const parent = at.node.nodeType === 3 ? at.node.parentElement : at.node;
+          if (parent && parent.nodeType === 1) {
+            const computed = getComputedStyle(parent);
+            const background = computed.backgroundColor;
+            el.style.fontFamily = computed.fontFamily;
+            el.style.fontSize = computed.fontSize;
+            el.style.fontWeight = computed.fontWeight;
+            el.style.fontStyle = computed.fontStyle;
+            el.style.letterSpacing = computed.letterSpacing;
+            el.style.lineHeight = `${cellHeight}px`;
+            el.style.textAlign = "left";
+            el.style.whiteSpace = "pre";
+            el.style.color =
+              background && background !== "rgba(0, 0, 0, 0)"
+                ? background
+                : "var(--bg-color, #fff)";
+            el.textContent = glyph;
+          }
+        } catch {
+          // Keep the solid block when the DOM position cannot be resolved.
+        }
+      }
     } else if (style.startsWith("underline")) {
       const thickness = style === "underline-thin" ? 2 : style === "underline-thick" ? 5 : 3;
       el.style.top = `${coords.bottom - thickness}px`;
@@ -6800,6 +6862,7 @@ module.exports = {
     visualSelectionOffsets,
     visualCaretDisplayOffset,
     marginCaretBox,
+    firstGrapheme,
     dotRepeatSyncLua: NEOVIM_DOTREPEAT_SYNC_LUA,
     dotRepeatRestoreLua: NEOVIM_DOTREPEAT_RESTORE_LUA,
     setTextLua: NEOVIM_SET_TEXT_LUA,

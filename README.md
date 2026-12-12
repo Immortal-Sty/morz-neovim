@@ -146,8 +146,10 @@ visual selections therefore show a single caret. When a charwise visual selectio
 the line break, the overlay is drawn in the blank cell left of the next line's first
 character, so the block never covers that character. Insert mode keeps Morz's caret and uses
 CSS `caret-shape`: `block` (outline/half-block render the same), `bar` (all bar widths),
-and `underscore` (underlines and horizontal bars). The caret blinks while the selection is
-empty; selected text keeps a static cursor/selection without blinking.
+and `underscore` (underlines and horizontal bars). The block style keeps the caret color as
+the block fill and repaints the character under it in the editor background color, so the
+glyph stays visible. The caret blinks while the selection is empty; selected text keeps a
+static cursor/selection without blinking.
 
 ### Shortcut lists
 

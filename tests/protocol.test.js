@@ -33,6 +33,7 @@ const {
   visualSelectionOffsets,
   visualCaretDisplayOffset,
   marginCaretBox,
+  firstGrapheme,
   diffLines,
   lineEventChange,
   nvimKey,
@@ -509,6 +510,16 @@ test("margin caret box ends at the first character and never overlaps it", () =>
   assert.deepEqual(marginCaretBox(100.6, 8), { left: 92, width: 8 });
   assert.deepEqual(marginCaretBox(3, 8), { left: 0, width: 3 });
   assert.deepEqual(marginCaretBox(0.4, 8), { left: 0, width: 2 });
+});
+
+test("block caret resolves one visible grapheme", () => {
+  assert.equal(firstGrapheme("abc"), "a");
+  assert.equal(firstGrapheme("😀x"), "😀");
+  assert.equal(firstGrapheme("e\u0301x"), "e\u0301");
+  assert.equal(firstGrapheme("\nrest"), "");
+  assert.equal(firstGrapheme("\r\nrest"), "");
+  assert.equal(firstGrapheme("\trest"), "");
+  assert.equal(firstGrapheme(""), "");
 });
 
 test("motion mappings delegate gj/gk to the plugin", () => {

@@ -293,8 +293,11 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
   double caret (Morz + overlay) in visual mode.
 - The overlay uses the same style mapping as the CSS caret rules:
   `block` / `block-outline` / `half-block` -> block-like; `bar*` -> thin vertical;
-  `underline*` / `horizontal*` -> thin horizontal. Insert mode uses the configured CSS
-  `caret-shape` (`block` / `bar` / `underscore`).
+  `underline*` / `horizontal*` -> thin horizontal. A filled `block` keeps the caret color
+  as its fill and copies the character under the cursor into the overlay in the editor
+  background color, so the glyph stays visible instead of being covered. Line breaks, tabs
+  and the visual left-margin cell have no glyph and stay solid. Insert mode uses the
+  configured CSS `caret-shape` (`block` / `bar` / `underscore`).
 - The overlay blinks via `morz-neovim-caret-blink` while the selection is empty. When the
   selection is non-empty, the plugin adds `morz-neovim-selection` to the root and stops
   the overlay/CodeMirror `.cm-cursorLayer` animation, so selected text does not blink.
