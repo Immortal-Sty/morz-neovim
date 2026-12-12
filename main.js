@@ -2675,7 +2675,7 @@ class NeovimClient {
     } else if (style === "block") {
       el.style.background = caret;
     } else if (style.startsWith("underline")) {
-      const thickness = style === "underline-thin" ? 1 : style === "underline-thick" ? 4 : 2;
+      const thickness = style === "underline-thin" ? 2 : style === "underline-thick" ? 5 : 3;
       el.style.top = `${coords.bottom - thickness}px`;
       el.style.height = `${thickness}px`;
       el.style.background = caret;
@@ -5401,19 +5401,19 @@ html.morz-neovim-cursor-bar-thick:not(.morz-neovim-reading) .cm-editor.md-source
 }
 html.morz-neovim-cursor-underline:not(.morz-neovim-reading) .cm-editor.md-source:not(.is-readonly) .cm-cursor {
   border-left-width: 0 !important;
-  border-bottom: 2px solid var(--caret-color, var(--text-color)) !important;
+  border-bottom: 3px solid var(--caret-color, var(--text-color)) !important;
   width: 0.62em;
   opacity: 1;
 }
 html.morz-neovim-cursor-underline-thin:not(.morz-neovim-reading) .cm-editor.md-source:not(.is-readonly) .cm-cursor {
   border-left-width: 0 !important;
-  border-bottom: 1px solid var(--caret-color, var(--text-color)) !important;
+  border-bottom: 2px solid var(--caret-color, var(--text-color)) !important;
   width: 0.62em;
   opacity: 1;
 }
 html.morz-neovim-cursor-underline-thick:not(.morz-neovim-reading) .cm-editor.md-source:not(.is-readonly) .cm-cursor {
   border-left-width: 0 !important;
-  border-bottom: 4px solid var(--caret-color, var(--text-color)) !important;
+  border-bottom: 5px solid var(--caret-color, var(--text-color)) !important;
   width: 0.62em;
   opacity: 1;
 }

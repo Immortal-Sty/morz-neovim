@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **cursor**: map Neovim `guicursor` horizontal shapes to the underline styles so they are
   drawn at the bottom of the cell instead of as a centered horizontal bar, which looked like
   a strikethrough cursor in replace mode.
+- **cursor**: thicken the underline cursor bands to 2/3/5 px so the thin variant used by
+  `guicursor` `hor20` stays visible.
 
 ## [0.2.0] - 2026-12-12
 
