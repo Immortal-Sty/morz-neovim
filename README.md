@@ -117,6 +117,7 @@ end
 | Extra Neovim arguments | empty | Whitespace-split, quotes supported. Add `--clean` to skip `init.lua`/plugins |
 | Use code font for source mode | on | Scoped `--monospace` override |
 | Follow Neovim `guicursor` | on | Use the shape from `mode_info_set`; per-mode settings are the fallback |
+| Relative line numbers | on | Source-mode gutter shows the distance from the cursor line; the cursor line keeps its absolute number |
 | Show Neovim messages as notices | on | Forward `msg_show` to Morz notices |
 | Show status bar item | on | Mode/status indicator |
 | Cursor: normal mode | block | see cursor styles below |
@@ -137,7 +138,8 @@ Available cursor styles:
 
 Neovim `guicursor` shapes map to these: `block`; `ver25`/`ver50`/`ver80` ->
 `bar-thin`/`bar`/`bar-thick`; `hor20`/`hor50`/`hor90` ->
-`horizontal-thin`/`horizontal`/`horizontal-thick`.
+`underline-thin`/`underline`/`underline-thick`, because Neovim draws a horizontal
+cursor at the bottom of the cell.
 
 Morz 0.3.15+ renders a CodeMirror caret. In source-mode normal / visual / visual-line /
 replace the plugin hides that caret and draws its own overlay at Neovim's cursor offset;
@@ -145,8 +147,14 @@ visual selections therefore show a single caret. When a charwise visual selectio
 the line break, the overlay is drawn in the blank cell left of the next line's first
 character, so the block never covers that character. Insert mode keeps Morz's caret and uses
 CSS `caret-shape`: `block` (outline/half-block render the same), `bar` (all bar widths),
-and `underscore` (underlines and horizontal bars). The caret blinks while the selection is
-empty; selected text keeps a static cursor/selection without blinking.
+and `underscore` (underlines and horizontal bars). The block style keeps the caret color as
+the block fill and repaints the character under it in the editor background color, so the
+glyph stays visible. The caret blinks while the selection is empty; selected text keeps a
+static cursor/selection without blinking.
+
+With **Relative line numbers** on, the source-mode gutter shows the distance from the cursor
+line; the cursor line itself keeps its absolute number. Turn the setting off to restore
+Morz's absolute gutter.
 
 ### Shortcut lists
 

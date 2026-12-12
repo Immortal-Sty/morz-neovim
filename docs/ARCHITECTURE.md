@@ -281,7 +281,8 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
   (`[mode, index]`).
 - `cursor_shape` / `cell_percentage` map to plugin styles:
   `block`; vertical 25/50/80 -> `bar-thin` / `bar` / `bar-thick`;
-  horizontal 20/50/90 -> `horizontal-thin` / `horizontal` / `horizontal-thick`.
+  horizontal 20/50/90 -> `underline-thin` / `underline` / `underline-thick`
+  (Neovim draws horizontal cursors at the bottom of the cell).
 - `followGuicursor` (default on) prefers that style; the six `cursor*` settings are the
   fallback when the host or Neovim does not provide `mode_info_set`.
 - Morz 0.3.15+ draws a CodeMirror `.cm-cursor` element. The plugin hides that
@@ -292,8 +293,11 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
   double caret (Morz + overlay) in visual mode.
 - The overlay uses the same style mapping as the CSS caret rules:
   `block` / `block-outline` / `half-block` -> block-like; `bar*` -> thin vertical;
-  `underline*` / `horizontal*` -> thin horizontal. Insert mode uses the configured CSS
-  `caret-shape` (`block` / `bar` / `underscore`).
+  `underline*` / `horizontal*` -> thin horizontal. A filled `block` keeps the caret color
+  as its fill and copies the character under the cursor into the overlay in the editor
+  background color, so the glyph stays visible instead of being covered. Line breaks, tabs
+  and the visual left-margin cell have no glyph and stay solid. Insert mode uses the
+  configured CSS `caret-shape` (`block` / `bar` / `underscore`).
 - The overlay blinks via `morz-neovim-caret-blink` while the selection is empty. When the
   selection is non-empty, the plugin adds `morz-neovim-selection` to the root and stops
   the overlay/CodeMirror `.cm-cursorLayer` animation, so selected text does not blink.
@@ -304,6 +308,22 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
 - Overlay offsets are clamped to the current document length and `coordsAtPos` is guarded;
   closing the last tab (empty/destroyed view, stale cursor) clears the overlay instead of
   throwing `Invalid position … in document of length 0`.
+
+### 5.6.1 Relative line numbers
+
+- Morz renders its own source-mode gutter (`.cm-gutter.cm-doc-lineNumbers`), and
+  `ctx.editor.cm` does not expose the CodeMirror `gutter` / `GutterMarker` constructors.
+  The plugin therefore rewrites the `.cm-doc-line-number` text inside the existing host
+  gutter instead of registering a second gutter.
+- Elements are mapped to logical lines by zipping the visible gutter elements with
+  `view.viewportLineBlocks` (deduplicated by line number), so wrapped lines, folds and
+  scrolling keep the host layout. The cursor line (from the synced CodeMirror selection)
+  shows its absolute number; every other visible line shows `Math.abs(line - cursorLine)`.
+- The rewrite runs after doc/selection/geometry/viewport updates, on editor scroll, and on
+  settings/mode changes. Turning `relativeLineNumbers` off (or leaving source mode) restores
+  the original absolute numbers.
+- If the host gutter structure or class names change, the mapping is skipped and absolute
+  numbers remain; there is no second gutter or layout patch.
 
 ### 5.7 Flash labels (extmark bridge)
 

@@ -24,6 +24,7 @@ const DEFAULTS = {
   forceCodeFont: true,
   showStatus: true,
   followGuicursor: true,
+  relativeLineNumbers: true,
   flashLabels: true,
   cmdlinePalette: true,
   cmdlineCompletion: true,
@@ -84,6 +85,7 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
 let activeState = null;
+const relativeLineGutterState = new WeakMap();
 
 // ---------------------------------------------------------------------------
 // Generic helpers
@@ -193,6 +195,25 @@ function readModeInfoBatch(batch) {
   return null;
 }
 
+const GRAPHEME_SEGMENTER =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : null;
+
+// Return the first visible grapheme at a document offset. Line breaks and tabs
+// have no glyph, so the block caret stays solid over them.
+function firstGrapheme(text) {
+  if (!text) return "";
+  const head = text[0];
+  if (head === "\n" || head === "\r" || head === "\t") return "";
+  if (GRAPHEME_SEGMENTER) {
+    const first = GRAPHEME_SEGMENTER.segment(text)[Symbol.iterator]().next();
+    if (!first.done) return first.value.segment;
+  }
+  const codePoint = text.codePointAt(0);
+  return codePoint === undefined ? "" : String.fromCodePoint(codePoint);
+}
+
 function cursorStyleFromModeInfo(info) {  if (!info || typeof info !== "object") return null;
   const shape = info.cursor_shape;
   const percent = Number(info.cell_percentage);
@@ -203,9 +224,11 @@ function cursorStyleFromModeInfo(info) {  if (!info || typeof info !== "object")
     return "bar";
   }
   if (shape === "horizontal") {
-    if (!percent || percent <= 25) return "horizontal-thin";
-    if (percent >= 70) return "horizontal-thick";
-    return "horizontal";
+    // Neovim draws guicursor's horizontal shape at the bottom of the cell, so
+    // map it to the underline styles instead of the centered horizontal bars.
+    if (!percent || percent <= 25) return "underline-thin";
+    if (percent >= 70) return "underline-thick";
+    return "underline";
   }
   return null;
 }
@@ -409,6 +432,72 @@ function marginCaretBox(left, unit) {
   const right = Math.floor(left);
   const boxLeft = Math.max(0, right - unit);
   return { left: boxLeft, width: Math.max(2, right - boxLeft) };
+}
+
+// Vim's relativenumber keeps the absolute number on the cursor line and shows
+// the distance to it everywhere else.
+function relativeLineLabel(line, cursorLine) {
+  const distance = Math.abs(line - cursorLine);
+  return String(distance === 0 ? line : distance);
+}
+
+// Morz renders its own source-mode gutter; ctx.editor.cm does not expose the
+// CM6 gutter constructors, so rewrite the existing number spans in place. This
+// keeps the host layout, wrapping, folding, scroll and active-line styling.
+function applyRelativeLineNumbers(view, enabledOverride) {
+  if (!view || !view.dom || !view.state) return;
+  const sourceMode = document.documentElement.classList.contains("morz-neovim-source");
+  const configured =
+    !!activeState?.settings?.enabled &&
+    (activeState.settings.relativeLineNumbers ?? DEFAULTS.relativeLineNumbers);
+  const enabled =
+    enabledOverride === undefined ? sourceMode && configured : !!enabledOverride;
+  const gutter = view.dom.querySelector(".cm-gutter.cm-doc-lineNumbers");
+  if (!gutter) return;
+  const elements = Array.from(gutter.querySelectorAll(".cm-gutterElement")).filter(
+    (el) => el.style.visibility !== "hidden",
+  );
+  if (!elements.length) return;
+  const doc = view.state.doc;
+  const head = Math.min(view.state.selection.main.head, doc.length);
+  const cursorLine = doc.lineAt(head).number;
+  const lines = [];
+  let lastLine = 0;
+  for (const block of view.viewportLineBlocks || []) {
+    const line = doc.lineAt(block.from);
+    if (line.number === lastLine) continue;
+    lastLine = line.number;
+    lines.push(line);
+  }
+  if (lines.length !== elements.length) {
+    // The host gutter structure no longer matches the viewport. Do not guess;
+    // when disabling, only undo elements that still show our relative label.
+    if (!enabled) {
+      for (const el of elements) {
+        const remembered = relativeLineGutterState.get(el);
+        const span = el.querySelector(".cm-doc-line-number");
+        if (remembered && span && span.textContent === remembered.relative) {
+          span.textContent = remembered.absolute;
+        }
+        relativeLineGutterState.delete(el);
+      }
+    }
+    return;
+  }
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i];
+    const span = el.querySelector(".cm-doc-line-number");
+    if (!span) continue;
+    const line = lines[i];
+    const absolute = String(line.number);
+    const label = enabled ? relativeLineLabel(line.number, cursorLine) : absolute;
+    if (span.textContent !== label) span.textContent = label;
+    if (enabled) {
+      relativeLineGutterState.set(el, { absolute, relative: label });
+    } else {
+      relativeLineGutterState.delete(el);
+    }
+  }
 }
 
 function diffLines(oldLines, newLines) {
@@ -2656,9 +2745,20 @@ class NeovimClient {
     const cell = inLeftMargin
       ? marginCaretBox(coords.left, unitWidth)
       : { left: coords.left, width: cellWidth };
+    el.textContent = "";
     el.style.background = "transparent";
     el.style.border = "none";
+    el.style.mixBlendMode = "normal";
     el.style.opacity = "0.9";
+    el.style.color = "";
+    el.style.fontFamily = "";
+    el.style.fontSize = "";
+    el.style.fontWeight = "";
+    el.style.fontStyle = "";
+    el.style.letterSpacing = "";
+    el.style.lineHeight = "";
+    el.style.textAlign = "";
+    el.style.whiteSpace = "";
     el.style.left = `${cell.left}px`;
     el.style.top = `${coords.top}px`;
     el.style.width = `${cell.width}px`;
@@ -2671,9 +2771,41 @@ class NeovimClient {
       el.style.height = `${cellHeight / 2}px`;
       el.style.background = caret;
     } else if (style === "block") {
+      // Keep the caret color as the block fill and repaint the character in the
+      // editor background color, so the glyph stays readable like a terminal
+      // block cursor instead of being covered by an opaque rectangle.
       el.style.background = caret;
+      el.style.opacity = "1";
+      const glyph = firstGrapheme(
+        doc.sliceString(offset, Math.min(doc.length, offset + 32)),
+      );
+      if (glyph && !inLeftMargin) {
+        try {
+          const at = view.domAtPos(offset);
+          const parent = at.node.nodeType === 3 ? at.node.parentElement : at.node;
+          if (parent && parent.nodeType === 1) {
+            const computed = getComputedStyle(parent);
+            const background = computed.backgroundColor;
+            el.style.fontFamily = computed.fontFamily;
+            el.style.fontSize = computed.fontSize;
+            el.style.fontWeight = computed.fontWeight;
+            el.style.fontStyle = computed.fontStyle;
+            el.style.letterSpacing = computed.letterSpacing;
+            el.style.lineHeight = `${cellHeight}px`;
+            el.style.textAlign = "left";
+            el.style.whiteSpace = "pre";
+            el.style.color =
+              background && background !== "rgba(0, 0, 0, 0)"
+                ? background
+                : "var(--bg-color, #fff)";
+            el.textContent = glyph;
+          }
+        } catch {
+          // Keep the solid block when the DOM position cannot be resolved.
+        }
+      }
     } else if (style.startsWith("underline")) {
-      const thickness = style === "underline-thin" ? 1 : style === "underline-thick" ? 4 : 2;
+      const thickness = style === "underline-thin" ? 2 : style === "underline-thick" ? 5 : 3;
       el.style.top = `${coords.bottom - thickness}px`;
       el.style.height = `${thickness}px`;
       el.style.background = caret;
@@ -5399,19 +5531,19 @@ html.morz-neovim-cursor-bar-thick:not(.morz-neovim-reading) .cm-editor.md-source
 }
 html.morz-neovim-cursor-underline:not(.morz-neovim-reading) .cm-editor.md-source:not(.is-readonly) .cm-cursor {
   border-left-width: 0 !important;
-  border-bottom: 2px solid var(--caret-color, var(--text-color)) !important;
+  border-bottom: 3px solid var(--caret-color, var(--text-color)) !important;
   width: 0.62em;
   opacity: 1;
 }
 html.morz-neovim-cursor-underline-thin:not(.morz-neovim-reading) .cm-editor.md-source:not(.is-readonly) .cm-cursor {
   border-left-width: 0 !important;
-  border-bottom: 1px solid var(--caret-color, var(--text-color)) !important;
+  border-bottom: 2px solid var(--caret-color, var(--text-color)) !important;
   width: 0.62em;
   opacity: 1;
 }
 html.morz-neovim-cursor-underline-thick:not(.morz-neovim-reading) .cm-editor.md-source:not(.is-readonly) .cm-cursor {
   border-left-width: 0 !important;
-  border-bottom: 4px solid var(--caret-color, var(--text-color)) !important;
+  border-bottom: 5px solid var(--caret-color, var(--text-color)) !important;
   width: 0.62em;
   opacity: 1;
 }
@@ -6189,6 +6321,11 @@ function syncRootClasses(ctx) {
   const mode = detectMode(ctx);
   const readingNow = isReading(ctx) || mode === "reading";
   updateRootClasses(mode, readingNow);
+  try {
+    applyRelativeLineNumbers(ctx.editor.view());
+  } catch {
+    // The editor may be between documents.
+  }
 }
 
 function syncMode(ctx) {
@@ -6197,6 +6334,11 @@ function syncMode(ctx) {
   const mode = detectMode(ctx);
   const readingNow = isReading(ctx) || mode === "reading";
   updateRootClasses(mode, readingNow);
+  try {
+    applyRelativeLineNumbers(ctx.editor.view());
+  } catch {
+    // The editor may be between documents.
+  }
   const active = isSourceActive(ctx);
   if (state.client && state.client.active !== active) {
     state.client.setActive(active).catch((error) => {
@@ -6478,6 +6620,17 @@ async function activate(ctx) {
       ),
     },
     {
+      key: "relativeLineNumbers",
+      label: tr(ctx, "settings.relativeLineNumbers", "Relative line numbers", "相对行号"),
+      type: "boolean",
+      help: tr(
+        ctx,
+        "settings.relativeLineNumbers.help",
+        "In source mode, show the distance from the cursor line instead of absolute numbers. The cursor line keeps its absolute number.",
+        "源码模式下显示与光标行的距离，而不是绝对行号；光标行仍显示绝对行号。",
+      ),
+    },
+    {
       key: "showNeovimMessages",
       label: tr(ctx, "settings.showNeovimMessages", "Show Neovim messages as notices", "用通知显示 Neovim 消息"),
       type: "boolean",
@@ -6675,6 +6828,7 @@ async function activate(ctx) {
               view.contentDOM.addEventListener("compositionstart", this.onCompositionStart, true);
               view.contentDOM.addEventListener("compositionend", this.onCompositionEnd, true);
               this.onScroll = () => {
+                applyRelativeLineNumbers(view);
                 const state = activeState;
                 if (state?.client) {
                   state.client.repositionFlash();
@@ -6694,6 +6848,14 @@ async function activate(ctx) {
         ),
         EditorView.updateListener.of((update) => {
           const state = activeState;
+          if (
+            update.docChanged ||
+            update.selectionSet ||
+            update.geometryChanged ||
+            update.viewportChanged
+          ) {
+            applyRelativeLineNumbers(update.view);
+          }
           if (!state?.client) return;
           if (update.docChanged && !state.incrementalChanges) state.client.onDocChanged(update.view);
           if (update.selectionSet) state.client.onSelectionChanged(update.view);
@@ -6726,6 +6888,11 @@ async function activate(ctx) {
 function deactivate() {
   const state = activeState;
   if (!state) return;
+  try {
+    applyRelativeLineNumbers(state.ctx?.editor?.view?.(), false);
+  } catch {
+    // Best effort: the host may already have disposed the view.
+  }
   activeState = null;
 
   try {
@@ -6798,6 +6965,8 @@ module.exports = {
     visualSelectionOffsets,
     visualCaretDisplayOffset,
     marginCaretBox,
+    firstGrapheme,
+    relativeLineLabel,
     dotRepeatSyncLua: NEOVIM_DOTREPEAT_SYNC_LUA,
     dotRepeatRestoreLua: NEOVIM_DOTREPEAT_RESTORE_LUA,
     setTextLua: NEOVIM_SET_TEXT_LUA,
