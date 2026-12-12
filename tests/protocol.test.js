@@ -33,6 +33,8 @@ const {
   visualSelectionOffsets,
   visualCaretDisplayOffset,
   marginCaretBox,
+  firstGrapheme,
+  relativeLineLabel,
   diffLines,
   lineEventChange,
   nvimKey,
@@ -511,6 +513,25 @@ test("margin caret box ends at the first character and never overlaps it", () =>
   assert.deepEqual(marginCaretBox(0.4, 8), { left: 0, width: 2 });
 });
 
+test("block caret resolves one visible grapheme", () => {
+  assert.equal(firstGrapheme("abc"), "a");
+  assert.equal(firstGrapheme("😀x"), "😀");
+  assert.equal(firstGrapheme("e\u0301x"), "e\u0301");
+  assert.equal(firstGrapheme("\nrest"), "");
+  assert.equal(firstGrapheme("\r\nrest"), "");
+  assert.equal(firstGrapheme("\trest"), "");
+  assert.equal(firstGrapheme(""), "");
+});
+
+test("relative line labels keep the absolute number on the cursor line", () => {
+  assert.equal(relativeLineLabel(5, 5), "5");
+  assert.equal(relativeLineLabel(4, 5), "1");
+  assert.equal(relativeLineLabel(6, 5), "1");
+  assert.equal(relativeLineLabel(1, 5), "4");
+  assert.equal(relativeLineLabel(50, 5), "45");
+  assert.equal(relativeLineLabel(50, 1), "49");
+});
+
 test("motion mappings delegate gj/gk to the plugin", () => {
   const lua = plugin.__test.buildMotionMappingsLua(9);
   assert.match(lua, /local channel = 9/);
@@ -525,15 +546,15 @@ test("guicursor mode_info maps to plugin cursor styles", () => {
   assert.equal(cursorStyleFromModeInfo({ cursor_shape: "vertical", cell_percentage: 80 }), "bar-thick");
   assert.equal(
     cursorStyleFromModeInfo({ cursor_shape: "horizontal", cell_percentage: 20 }),
-    "horizontal-thin",
+    "underline-thin",
   );
   assert.equal(
     cursorStyleFromModeInfo({ cursor_shape: "horizontal", cell_percentage: 50 }),
-    "horizontal",
+    "underline",
   );
   assert.equal(
     cursorStyleFromModeInfo({ cursor_shape: "horizontal", cell_percentage: 90 }),
-    "horizontal-thick",
+    "underline-thick",
   );
   assert.equal(cursorStyleFromModeInfo(null), null);
 });
