@@ -49,6 +49,13 @@ assert.equal(manifest.nameI18n?.zh?.length > 0, true, "manifest.nameI18n.zh is r
 assert.equal(manifest.descriptionI18n?.zh?.length > 0, true, "manifest.descriptionI18n.zh is required");
 assert.equal(manifest.permissions.includes("tools"), true, "manifest.permissions must include tools");
 assert.deepEqual(manifest.tools, ["neovim"], "manifest.tools must declare neovim");
+assert.equal(manifest.icon, "icon.svg", "manifest.icon must point at icon.svg");
+assert.ok(fs.existsSync(path.join(root, manifest.icon)), "manifest.icon must exist");
+assert.equal(
+  manifest.icon.startsWith("/") || manifest.icon.split("/").includes(".."),
+  false,
+  "manifest.icon must be a repository-relative path",
+);
 assert.equal(typeof manifest.minAppVersion, "string", "manifest.minAppVersion must be present");
 
 console.log("check: ok");

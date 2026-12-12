@@ -38,6 +38,16 @@ test("manifest is a valid native Morz plugin manifest", () => {
   }
 });
 
+test("manifest icon is a repository-relative 128x128 SVG", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+  assert.equal(manifest.icon, "icon.svg");
+  assert.equal(manifest.icon.startsWith("/"), false, "icon path must be repository-relative");
+  assert.equal(manifest.icon.split("/").includes(".."), false, "icon path must not contain ..");
+  const icon = fs.readFileSync(path.join(root, manifest.icon), "utf8");
+  assert.match(icon, /<svg[^>]*viewBox="0 0 128 128"/);
+  assert.match(icon, /<rect[^>]*width="128"[^>]*height="128"/);
+});
+
 test("main.js follows the native SDK contract", () => {
   const source = fs.readFileSync(path.join(root, "main.js"), "utf8");
   assert.match(source, /module\.exports\s*=\s*\{[\s\S]*activate[\s\S]*deactivate/);
