@@ -3,12 +3,13 @@
 Use a **real Neovim** for source-mode editing in [Morz](https://morz.app/), similar to the
 VSCode Neovim extension. Live preview and reading mode are deliberately untouched.
 
-> **Status: `ctx.tools` runtime available in Morz 0.3.16+, not yet listed in the market.**
+> **Status: `ctx.tools` runtime available in Morz 0.3.16+; listed through the community
+> index (topic `morz-plugin`).**
 > This plugin is built against Morz's [`ctx.tools`](https://morz.app/docs/plugin-sdk) runtime.
 > On a host without it, the plugin shows a bilingual notice and only applies the source-mode
-> code-font CSS. `minAppVersion` stays provisional until the market listing is approved. The
-> repository ships a 128×128 `icon.svg` referenced by `manifest.json` (`"icon"`), so the market
-> card already has its artwork.
+> code-font CSS. The daily community scan picks up each new tag within a day; the official
+> featured index is a separate, curated listing. The repository ships a 128×128 `icon.svg`
+> referenced by `manifest.json` (`"icon"`), so the market card has its artwork.
 
 ## Features
 
