@@ -1,5 +1,7 @@
 # Morz Neovim
 
+[English](README.md) | [中文](README_zh.md)
+
 Use a **real Neovim** for source-mode editing in [Morz](https://morz.app/), similar to the
 VSCode Neovim extension. Live preview and reading mode are deliberately untouched.
 

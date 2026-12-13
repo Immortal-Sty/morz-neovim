@@ -84,6 +84,7 @@ morz-neovim/
 ├── CHANGELOG.md              # released + [Unreleased] changes
 ├── LICENSE
 ├── README.md                 # user-facing only
+├── README_zh.md              # Chinese copy of README.md (same sections and facts)
 ├── icon.svg                  # market card icon (128×128, original artwork)
 ├── main.js                   # the ONLY runtime source file
 ├── manifest.json
@@ -104,7 +105,8 @@ morz-neovim/
 1. **Root allowlist.** The repository root contains exactly the files and directories shown
    above. Do not add root files, `src/`, `lib/`, `vendor/`, `docs/` subfolders beyond
    `rules-for-agent/`, build output, logs, screenshots, or archives. Documentation goes in
-   `docs/`, tests in `tests/`, and throwaway tooling in `temp/`.
+   `docs/`, tests in `tests/`, and throwaway tooling in `temp/`. The only README pair is
+   `README.md` (English) and `README_zh.md` (Chinese); both are required.
 2. **One runtime file.** `main.js` is the entire plugin. Do not split it into modules or add a
    bundler/build step. `manifest.json` and `main.js` are the shipped artifacts; everything
    else is repository-only.
@@ -120,8 +122,9 @@ morz-neovim/
    No dates in file names (put the date in the document body), no `HANDOFF-`, `NEW-`,
    `OLD-`, `TMP-`, `copy`, or version suffixes, and no spaces in names.
 7. **One source of truth.** Implementation = `docs/ARCHITECTURE.md`; history =
-   `CHANGELOG.md`; user-facing behaviour and limits = `README.md`. Do not duplicate the same
-   explanation across files; link instead.
+   `CHANGELOG.md`; user-facing behaviour and limits = `README.md` and its Chinese
+   counterpart `README_zh.md`. Do not duplicate the same explanation across files; link
+   instead.
 8. **`tests/` shape.** Only `check.js` plus `*.test.js` files. No fixtures dumps, JSON
    snapshots, or one-off probes; probe data and UI scripts stay in `temp/`.
 9. **`temp/` is private.** It is git-ignored, never referenced by tracked files, and may hold
@@ -133,12 +136,18 @@ morz-neovim/
 11. **Moves and renames are atomic.** A move/rename must update every reference in the same
     change: `docs/README.md`, `README.md`, `AGENTS.md`, tests, and cross-doc links. Run
     `npm run check` afterwards.
+12. **Bilingual READMEs stay in lockstep.** `README.md` (English) and `README_zh.md`
+    (Chinese) must describe the same thing: same sections in the same order, same defaults,
+    commands, limits, and links. A change to either file must land in the other one in the
+    same commit; never let the Chinese copy drift, lag behind, or become a summary. Both
+    files start with the `[English](README.md) | [中文](README_zh.md)` language switch, and
+    `tests/check.js` fails when their heading structure diverges or either switch is missing.
 
 ### Adding things correctly
 
 | You want to add | Put it in | Also do |
 | --- | --- | --- |
-| User-facing behaviour | `main.js` | Update `README.md`, `docs/ARCHITECTURE.md`, `CHANGELOG.md` |
+| User-facing behaviour | `main.js` | Update `README.md` and `README_zh.md`, `docs/ARCHITECTURE.md`, `CHANGELOG.md` |
 | Design decision / rejected option | `docs/ARCHITECTURE.md` | Add a `CHANGELOG.md` entry if behaviour changes |
 | Unit/contract test | `tests/name.test.js` | No fixture dumps |
 | Local UI probe / CDP harness | `temp/` | Never reference it from tracked files |
@@ -267,6 +276,7 @@ Start-Process -FilePath "$env:LOCALAPPDATA\Morz\morz.exe" `
 - [ ] Deactivate/quit kills the process and removes listeners/styles.
 - [ ] Source mode uses `--monospace`; live/reading are unchanged.
 - [ ] README states the supported host version and market status.
+- [ ] `README.md` and `README_zh.md` match section-for-section and link to each other.
 - [ ] `CHANGELOG.md` has an `[Unreleased]` entry.
 - [ ] No vendored upstream docs, private paths, logs, or binaries are committed.
 - [ ] `npm run check` passes.

@@ -17,6 +17,7 @@ const ROOT_FILES = new Set([
   "CHANGELOG.md",
   "LICENSE",
   "README.md",
+  "README_zh.md",
   "icon.svg",
   "main.js",
   "manifest.json",
