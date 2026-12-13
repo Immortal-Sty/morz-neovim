@@ -156,8 +156,8 @@ character, so the block never covers that character. Insert mode keeps Morz's ca
 CSS `caret-shape`: `block` (outline/half-block render the same), `bar` (all bar widths),
 and `underscore` (underlines and horizontal bars). The block style keeps the caret color as
 the block fill and repaints the character under it in the editor background color, so the
-glyph stays visible. The caret blinks while the selection is empty; selected text keeps a
-static cursor/selection without blinking.
+glyph stays visible. The caret blinks while the selection is empty and the editor has
+focus; selected text, or an editor that lost focus, keeps a static caret without blinking.
 
 With **Relative line numbers** on, the source-mode gutter shows the distance from the cursor
 line; the cursor line itself keeps its absolute number. Turn the setting off to restore
