@@ -112,9 +112,10 @@ Keep `manifest.json` permissions minimal:
 ## 11. Docs
 
 - `docs/ARCHITECTURE.md` is the implementation source of truth; `README.md` holds
-  user-facing behaviour and limits.
+  user-facing behaviour and limits, and `README_zh.md` is its Chinese counterpart. Keep the
+  two READMEs in lockstep (same sections, order, defaults and limits).
 - Official Morz docs are linked, never copied into this repository.
 - No design or plan archive: decisions go into `docs/ARCHITECTURE.md`, history into
   `CHANGELOG.md`.
-- README must state the minimum host version that ships `ctx.tools`, and whether the plugin
-  is publicly listed in the market.
+- Both READMEs must state the minimum host version that ships `ctx.tools`, and whether the
+  plugin is publicly listed in the market.
