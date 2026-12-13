@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **cursor**: blink the overlay caret only while the editor has focus; it stays solid when
+  focus moves to another pane, a dialog, or another window.
+
 ## [0.3.1] - 2026-12-13
 
 ### Added
