@@ -550,6 +550,18 @@ test("overlay caret only blinks while its editor has focus", () => {
   );
 });
 
+test("overlay caret stays solid while the app window is inactive", () => {
+  const setWindowFocused = plugin.__test.setWindowFocused;
+  const view = {
+    hasFocus: true,
+    state: { selection: { main: { empty: true } } },
+  };
+  setWindowFocused(false);
+  assert.equal(caretShouldBlink(view), false);
+  setWindowFocused(true);
+  assert.equal(caretShouldBlink(view), true);
+});
+
 test("motion mappings delegate gj/gk to the plugin", () => {
   const lua = plugin.__test.buildMotionMappingsLua(9);
   assert.match(lua, /local channel = 9/);
