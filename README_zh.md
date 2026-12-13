@@ -280,6 +280,8 @@ npm run check  # 布局 + 语法 + 必需文档/manifest 检查 + 测试
 - flash.nvim 标签以约 150 ms 的间隔从 `flash` 命名空间的 extmark 读取。flash 的字符
   模式只有在 `jump_labels = true` 时才显示标签；搜索/treesitter 模式通常会显示。其他
   命名空间的虚拟文本尚未渲染。
+- 在 Neovim 运行期间禁用插件时，宿主回收工具进程会让插件行等待约一秒；编辑器本身仍保持
+  可响应。
 
 ## 许可证
 

@@ -2047,6 +2047,24 @@ class RpcClient {
   }
 }
 
+// Close the RPC channel and initiate process teardown without waiting. The host
+// revokes every tool process owned by the plugin during context disposal, so a
+// graceful `qa!` round-trip or an awaited `end()` only adds latency and can hang
+// when the child has already exited.
+function disposeRpcAndProcess(rpc, proc) {
+  try {
+    rpc?.dispose();
+  } catch {
+    // RPC may already be closed.
+  }
+  try {
+    const killing = proc?.kill?.();
+    if (killing && typeof killing.catch === "function") killing.catch(() => {});
+  } catch {
+    // The process may already be gone; the host revokes it as well.
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tool launcher
 // ---------------------------------------------------------------------------
@@ -5490,28 +5508,11 @@ return true
     this.stopFlashPolling();
     this.clearFlash();
     this.clearVisualCaret();
-    try {
-      if (this.rpc && !this.rpc.closed) {
-        await this.rpc.request("nvim_command", ["qa!"], 1200);
-      }
-    } catch {
-      // The process may already be gone.
-    }
-    try {
-      this.rpc?.dispose();
-    } catch {
-      // ignore
-    }
-    try {
-      await this.proc.end?.();
-    } catch {
-      // ignore
-    }
-    try {
-      await this.proc.kill?.();
-    } catch {
-      // ignore
-    }
+    // Do not send `qa!` or await `end()` here: disabling the plugin revokes the
+    // tool process in the host, and a pending RPC quit or stdin close can block
+    // for over a second. Close RPC and start one kill; the host finishes the
+    // teardown asynchronously.
+    disposeRpcAndProcess(this.rpc, this.proc);
     this.buffers.clear();
     this.byId.clear();
     this.pendingLines.clear();
@@ -7009,6 +7010,7 @@ module.exports = {
     encodeMsgpack,
     decodeMsgpack,
     RpcClient,
+    disposeRpcAndProcess,
     splitLines,
     lineStartOffset,
     offsetToLineByte,

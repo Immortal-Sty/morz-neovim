@@ -55,12 +55,17 @@ leave source mode
   └─ session stays warm (fixed behavior)
 
 deactivate / quit
-  ├─ nvim_command("qa!")
-  ├─ proc.end() / proc.kill()
   ├─ rpc.dispose()
+  ├─ proc.kill()                 (fire-and-forget; host revokes the process)
   ├─ remove CM6 listener, key listener, style, classes
   └─ clear buffers
 ```
+
+Dispose deliberately skips `nvim_command("qa!")` and an awaited `proc.end()`: when the
+plugin is disabled, the SDK context calls `revokeTools`, so a graceful quit round-trip or a
+stdin close inside the plugin only duplicates the host teardown and can hold pending
+promises (the RPC quit can wait for its timeout, and `end()` can hang after the child has
+already exited). The host revoke remains the authoritative process cleanup.
 
 ## 3. Tool runtime
 
