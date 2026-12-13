@@ -1431,12 +1431,20 @@ function editorHasFocus(view) {
   );
 }
 
+// Tracks the OS window. WebView2 can keep document.hasFocus() true while the
+// app window is inactive, so window focus/blur is the authoritative signal.
+let windowFocused =
+  typeof document === "undefined" || typeof document.hasFocus !== "function"
+    ? true
+    : document.hasFocus();
+
 // The overlay caret only blinks while its editor owns focus. It stays solid when
 // the user moves to another pane, a settings dialog, or another window, which is
 // how native editors behave.
 function caretShouldBlink(view) {
   if (!view || !view.state || !view.state.selection?.main) return false;
   if (!view.state.selection.main.empty) return false;
+  if (!windowFocused) return false;
   if (
     typeof document !== "undefined" &&
     typeof document.hasFocus === "function" &&
@@ -6453,7 +6461,10 @@ function watchViewChanges(ctx) {
     });
   }
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-    const onWindowFocus = () => activeState?.client?.refreshCaretBlink();
+    const onWindowFocus = (event) => {
+      windowFocused = event.type === "focus";
+      activeState?.client?.refreshCaretBlink();
+    };
     window.addEventListener("focus", onWindowFocus);
     window.addEventListener("blur", onWindowFocus);
     state.disposers.push(() => {
@@ -7016,6 +7027,9 @@ module.exports = {
     firstGrapheme,
     relativeLineLabel,
     caretShouldBlink,
+    setWindowFocused: (value) => {
+      windowFocused = !!value;
+    },
     dotRepeatSyncLua: NEOVIM_DOTREPEAT_SYNC_LUA,
     dotRepeatRestoreLua: NEOVIM_DOTREPEAT_RESTORE_LUA,
     setTextLua: NEOVIM_SET_TEXT_LUA,

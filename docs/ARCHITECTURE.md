@@ -299,11 +299,11 @@ the WebView console. `active.isReadOnly()` blocks saving read-only documents bef
   and the visual left-margin cell have no glyph and stay solid. Insert mode uses the
   configured CSS `caret-shape` (`block` / `bar` / `underscore`).
 - The overlay blinks via `morz-neovim-caret-blink` only while the selection is empty and
-  the editor owns focus (`caretShouldBlink()` checks the view and `document.hasFocus()`).
-  `focusin` / `focusout` and window `focus` / `blur` refresh the class, so moving to another
-  pane, a dialog, or another window leaves a solid caret. When the selection is non-empty,
-  the plugin adds `morz-neovim-selection` to the root and stops the overlay/CodeMirror
-  `.cm-cursorLayer` animation, so selected text does not blink.
+  the editor owns focus (`caretShouldBlink()` checks the view, a tracked window-focus flag,
+  and `document.hasFocus()`). `focusin` / `focusout` and window `focus` / `blur` refresh the
+  class, so moving to another pane, a dialog, or another window leaves a solid caret. When
+  the selection is non-empty, the plugin adds `morz-neovim-selection` to the root and stops
+  the overlay/CodeMirror `.cm-cursorLayer` animation, so selected text does not blink.
 - Entering source mode calls `syncCaretFromView()` before and after the Neovim handshake;
   the overlay is visible immediately instead of waiting for the first `CursorMoved`.
   `onViewsChange` mode transitions route through `setActive()`, so repeated live → source
