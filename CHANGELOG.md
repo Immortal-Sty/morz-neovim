@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **docs**: add `README_zh.md`, a section-for-section Chinese copy of `README.md`. Both
+  files now start with a language switch, and `npm run check` fails when their heading
+  structure diverges.
+
 ### Changed
 
 - **docs**: warn that this plugin and Morz's built-in Vim mode capture the same source-mode

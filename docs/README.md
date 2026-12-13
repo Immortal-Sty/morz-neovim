@@ -34,5 +34,6 @@ Official docs are linked, never vendored into this repository:
 ## Related / 相关入口
 
 - [../README.md](../README.md) — user-facing overview, install, settings, limitations.
+- [../README_zh.md](../README_zh.md) — 中文用户说明，与 `README.md` 章节一一对应。
 - [../CHANGELOG.md](../CHANGELOG.md) — released and unreleased changes.
 - [../AGENTS.md](../AGENTS.md) — agent/contributor rules and the enforced repository layout.
