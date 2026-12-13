@@ -309,6 +309,8 @@ Start at [`docs/README.md`](docs/README.md) — the documentation index.
 - flash.nvim labels are read from the `flash` namespace extmarks at ~150 ms intervals.
   flash's char mode only shows labels when `jump_labels = true`; search/treesitter modes
   usually do. Virtual text from other namespaces is not rendered yet.
+- Disabling the plugin while Neovim is running can keep the plugin row waiting for about a
+  second while the host revokes the tool process. The editor itself stays responsive.
 
 ## License
 

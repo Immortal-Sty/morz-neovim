@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **lifecycle**: close RPC and start one non-blocking `kill()` on dispose instead of sending
+  `qa!` and awaiting `end()`. The host still revokes the tool process, so disabling while
+  Neovim runs can wait about a second.
+
 ## [0.3.2] - 2026-12-13
 
 ### Fixed

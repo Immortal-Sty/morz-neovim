@@ -8,6 +8,7 @@ const plugin = require(path.resolve(__dirname, "..", "main.js"));
 const {
   encodeMsgpack,
   decodeMsgpack,
+  disposeRpcAndProcess,
   splitLines,
   lineStartOffset,
   offsetToLineByte,
@@ -670,6 +671,35 @@ test("RPC stream records sequence gaps and exit reasons", () => {
   assert.equal(errors.at(-1).code, "output_limit");
   assert.match(errors.at(-1).message, /output_limit/);
   assert.equal(rpc.streamInfo().exit.reason, "output_limit");
+});
+
+test("dispose closes RPC and starts one kill without waiting", () => {
+  const calls = [];
+  let releaseKill;
+  const killResult = new Promise((resolve) => {
+    releaseKill = resolve;
+  });
+  const rpc = {
+    dispose: () => calls.push("rpc.dispose"),
+    request: () => {
+      calls.push("rpc.request");
+      return Promise.resolve();
+    },
+  };
+  const proc = {
+    end: () => {
+      calls.push("end");
+      return Promise.resolve();
+    },
+    kill: () => {
+      calls.push("kill");
+      return killResult;
+    },
+  };
+  assert.equal(disposeRpcAndProcess(rpc, proc), undefined);
+  assert.deepEqual(calls, ["rpc.dispose", "kill"]);
+  assert.doesNotThrow(() => disposeRpcAndProcess(null, null));
+  releaseKill();
 });
 
 test("event bridge Lua targets the session channel and cursor/mode autocmds", () => {
