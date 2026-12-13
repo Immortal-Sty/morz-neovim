@@ -1431,6 +1431,30 @@ function editorHasFocus(view) {
   );
 }
 
+// Tracks the OS window. WebView2 can keep document.hasFocus() true while the
+// app window is inactive, so window focus/blur is the authoritative signal.
+let windowFocused =
+  typeof document === "undefined" || typeof document.hasFocus !== "function"
+    ? true
+    : document.hasFocus();
+
+// The overlay caret only blinks while its editor owns focus. It stays solid when
+// the user moves to another pane, a settings dialog, or another window, which is
+// how native editors behave.
+function caretShouldBlink(view) {
+  if (!view || !view.state || !view.state.selection?.main) return false;
+  if (!view.state.selection.main.empty) return false;
+  if (!windowFocused) return false;
+  if (
+    typeof document !== "undefined" &&
+    typeof document.hasFocus === "function" &&
+    !document.hasFocus()
+  ) {
+    return false;
+  }
+  return editorHasFocus(view);
+}
+
 // ---------------------------------------------------------------------------
 // Msgpack codec
 // ---------------------------------------------------------------------------
@@ -2715,7 +2739,7 @@ class NeovimClient {
       document.body.append(el);
       this.visualCaret = el;
     }
-    el.classList.toggle("morz-neovim-caret-blink", view.state.selection.main.empty);
+    el.classList.toggle("morz-neovim-caret-blink", caretShouldBlink(view));
     const caret = "var(--caret-color, var(--text-color))";
     const unitWidth = Math.max(4, view.defaultCharacterWidth || 8);
     let cellWidth = unitWidth;
@@ -2827,6 +2851,16 @@ class NeovimClient {
     if (!this.visualCaret) return;
     this.visualCaret.remove();
     this.visualCaret = null;
+  }
+
+  refreshCaretBlink() {
+    if (!this.visualCaret) return;
+    const state = this.activeViewState();
+    const view = state ? state.view : this.ctx.editor.view();
+    this.visualCaret.classList.toggle(
+      "morz-neovim-caret-blink",
+      caretShouldBlink(view),
+    );
   }
 
   async ensureViewBuffers() {
@@ -6409,9 +6443,34 @@ function watchViewChanges(ctx) {
     state.disposers.push(ctx.editor.onViewChange(() => scheduleSync(ctx)));
   }
   if (typeof document.addEventListener === "function") {
-    const onFocus = () => scheduleSync(ctx);
+    const onFocus = () => {
+      scheduleSync(ctx);
+      activeState?.client?.refreshCaretBlink();
+    };
+    // focusout runs before activeElement settles on the next target; defer so
+    // the class reflects the final focus owner instead of the editor.
+    const onFocusOut = () => {
+      scheduleSync(ctx);
+      ctx.timers.setTimeout(() => activeState?.client?.refreshCaretBlink(), 0);
+    };
     document.addEventListener("focusin", onFocus, true);
-    state.disposers.push(() => document.removeEventListener("focusin", onFocus, true));
+    document.addEventListener("focusout", onFocusOut, true);
+    state.disposers.push(() => {
+      document.removeEventListener("focusin", onFocus, true);
+      document.removeEventListener("focusout", onFocusOut, true);
+    });
+  }
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    const onWindowFocus = (event) => {
+      windowFocused = event.type === "focus";
+      activeState?.client?.refreshCaretBlink();
+    };
+    window.addEventListener("focus", onWindowFocus);
+    window.addEventListener("blur", onWindowFocus);
+    state.disposers.push(() => {
+      window.removeEventListener("focus", onWindowFocus);
+      window.removeEventListener("blur", onWindowFocus);
+    });
   }
   watchEditorDom(ctx);
 }
@@ -6967,6 +7026,10 @@ module.exports = {
     marginCaretBox,
     firstGrapheme,
     relativeLineLabel,
+    caretShouldBlink,
+    setWindowFocused: (value) => {
+      windowFocused = !!value;
+    },
     dotRepeatSyncLua: NEOVIM_DOTREPEAT_SYNC_LUA,
     dotRepeatRestoreLua: NEOVIM_DOTREPEAT_RESTORE_LUA,
     setTextLua: NEOVIM_SET_TEXT_LUA,

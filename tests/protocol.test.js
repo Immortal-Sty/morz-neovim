@@ -34,6 +34,7 @@ const {
   visualCaretDisplayOffset,
   marginCaretBox,
   firstGrapheme,
+  caretShouldBlink,
   relativeLineLabel,
   diffLines,
   lineEventChange,
@@ -530,6 +531,35 @@ test("relative line labels keep the absolute number on the cursor line", () => {
   assert.equal(relativeLineLabel(1, 5), "4");
   assert.equal(relativeLineLabel(50, 5), "45");
   assert.equal(relativeLineLabel(50, 1), "49");
+});
+
+test("overlay caret only blinks while its editor has focus", () => {
+  const view = (empty, focused) => ({
+    hasFocus: focused,
+    state: { selection: { main: { empty } } },
+  });
+  assert.equal(caretShouldBlink(view(true, false)), false);
+  assert.equal(caretShouldBlink(view(false, true)), false);
+  assert.equal(caretShouldBlink(null), false);
+  assert.equal(
+    caretShouldBlink({
+      hasFocus: true,
+      state: { selection: { main: { empty: true } } },
+    }),
+    true,
+  );
+});
+
+test("overlay caret stays solid while the app window is inactive", () => {
+  const setWindowFocused = plugin.__test.setWindowFocused;
+  const view = {
+    hasFocus: true,
+    state: { selection: { main: { empty: true } } },
+  };
+  setWindowFocused(false);
+  assert.equal(caretShouldBlink(view), false);
+  setWindowFocused(true);
+  assert.equal(caretShouldBlink(view), true);
 });
 
 test("motion mappings delegate gj/gk to the plugin", () => {
