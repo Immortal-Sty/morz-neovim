@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, "..");
 const requiredDocs = [
   "AGENTS.md",
   "README.md",
+  "README_zh.md",
   "CHANGELOG.md",
   "LICENSE",
   "docs/README.md",
@@ -57,5 +58,28 @@ assert.equal(
   "manifest.icon must be a repository-relative path",
 );
 assert.equal(typeof manifest.minAppVersion, "string", "manifest.minAppVersion must be present");
+
+const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+const readmeZh = fs.readFileSync(path.join(root, "README_zh.md"), "utf8");
+const languageSwitch = "[English](README.md) | [中文](README_zh.md)";
+for (const [name, text] of [
+  ["README.md", readme],
+  ["README_zh.md", readmeZh],
+]) {
+  assert.ok(text.includes(languageSwitch), `${name} must start with the language switch`);
+}
+
+function headingShape(text) {
+  return text
+    .split(/\r?\n/)
+    .filter((line) => /^#{1,6} /.test(line))
+    .map((line) => line.match(/^#+/)[0].length);
+}
+
+assert.deepEqual(
+  headingShape(readmeZh),
+  headingShape(readme),
+  "README_zh.md must keep the same section order and depth as README.md",
+);
 
 console.log("check: ok");
